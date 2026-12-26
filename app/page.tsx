@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { db, sample, loadStudio, Studio, Lesson, Student, Task } from "./data";
 import { StudentHistory, FolderName, fullDate } from "./StudentHistory";
+import { Continuing } from "./Continuing";
 import { Archive } from "./Archive";
 import { Record } from "./Record";
 
@@ -29,6 +30,7 @@ const date = (s: string) =>
   });
 const today = () => new Date().toLocaleDateString("sv-SE");
 export default function App() {
+  const [recordQuery, recordSearch] = useState("");
   const [folder, browse] = useState<FolderName | null>(null);
   const [selected, select] = useState("");
   const [transcript, readTranscript] = useState(false);
@@ -339,7 +341,9 @@ export default function App() {
                   className={
                     n === page ||
                     (page === "Lesson" && n === "Lessons") ||
-                    (page === "Profile" && n === "Students")
+                    ((page === "Profile" ||
+                      page === "Continuing lesson record") &&
+                      n === "Students")
                       ? "active"
                       : ""
                   }
@@ -548,6 +552,12 @@ export default function App() {
               select={select}
               folder={folder}
               browse={(name) => {
+                if (teacher && name === "Continuing lesson record") {
+                  select("");
+                  recordSearch("");
+                  go(name);
+                  return;
+                }
                 browse(name);
                 window.scrollTo(0, 0);
               }}
@@ -555,6 +565,24 @@ export default function App() {
             />
             {teacher && !demo && s && <Archive key={s.id} student={s.id} />}
           </>
+        )}
+        {page === "Continuing lesson record" && teacher && s && (
+          <Continuing
+            student={s}
+            lessons={lessons.filter((x) => x.student_id === s.id)}
+            demo={demo}
+            back={() => go("Profile")}
+            open={openLesson}
+            focusId={selected}
+            query={recordQuery}
+            search={recordSearch}
+            save={(x) =>
+              setData((prev) => ({
+                ...prev,
+                lessons: prev.lessons.map((y) => (y.id === x.id ? x : y)),
+              }))
+            }
+          />
         )}
         {page === "Lessons" && teacher && (
           <>

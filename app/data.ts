@@ -5,6 +5,7 @@ export const db = createClient(
 );
 export type Student = { id: string; name: string; instrument: string };
 export type Lesson = {
+  brief?: { heading: string; note: string };
   id: string;
   student_id: string;
   title: string;
@@ -44,7 +45,7 @@ export const sample: Studio = {
       student_id: "2",
       title: "Space between chords",
       summary:
-        "Leave room for the soloist. Try comping with two notes at a time.",
+        "Leave room for the soloist. Eli explored comping with two notes at a time.",
       transcript: "",
       taught_on: "2026-12-21",
       published: false,
@@ -53,7 +54,8 @@ export const sample: Studio = {
       id: "c",
       student_id: "3",
       title: "A steady walking line",
-      summary: "We connected the roots using smaller steps.",
+      summary:
+        "Nora connected the roots using smaller steps. She practiced walking through a blues at a steady tempo.",
       transcript: "",
       taught_on: "2026-12-19",
       published: true,
@@ -62,7 +64,8 @@ export const sample: Studio = {
       id: "d",
       student_id: "1",
       title: "Brushes and balance",
-      summary: "Keep a continuous sweep under the accents.",
+      summary:
+        "Maya kept a continuous brush sweep underneath the accents. She heard the accents more clearly as the sweep settled.",
       transcript:
         "Teacher — Keep the sweep going underneath.\n\nMaya — I can hear the accents more clearly now.",
       taught_on: "2026-12-15",
@@ -131,6 +134,15 @@ export async function loadStudio() {
   ]);
   for (const r of [teacher, students, lessons, tasks])
     if (r.error) throw r.error;
+  if (teacher.data?.length) {
+    const notes = await db
+      .from("continuing_notes")
+      .select("lesson_id,heading,note");
+    if (notes.error) throw notes.error;
+    const index = new Map(notes.data.map((n) => [n.lesson_id, n]));
+    for (const lesson of lessons.data || [])
+      lesson.brief = index.get(lesson.id);
+  }
   return {
     teacher: !!teacher.data?.length,
     data: {

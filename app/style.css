@@ -927,3 +927,149 @@ button:focus-visible {
 .archive input {
   max-width: 100%;
 }
+main.wrap:has(.continuing) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 80px - env(safe-area-inset-top));
+  min-height: 510px;
+  padding: 12px 0 20px;
+}
+main:has(.continuing) .notice {
+  margin: 0;
+}
+.continuing {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+  max-width: 840px;
+  margin: auto;
+}
+.recordName {
+  color: #594bb8;
+  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 1px;
+  margin-top: 9px;
+}
+.continuing h1 {
+  margin: 7px 0 3px;
+}
+.exports {
+  display: flex;
+  gap: 16px;
+}
+.exports button,
+.recordTools button {
+  min-height: 44px;
+}
+.recordTools .search {
+  margin: 8px 0;
+  padding: 10px;
+  min-width: 0;
+}
+.recordTools button {
+  flex: none;
+}
+.recordList {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 10px;
+  overflow-anchor: none;
+}
+.day {
+  position: relative;
+  padding: 0 24px;
+}
+.day + .day {
+  border-top: 1px solid var(--line);
+}
+.dayOpen {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 24px 0;
+  color: #222;
+  line-height: 1.55;
+  font-size: 16px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.dayOpen time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #594bb8;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+.dayOpen time span {
+  background: #ebf6dc;
+  color: #41680f;
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+.dayOpen b {
+  display: block;
+  margin: 8px 22px 6px 0;
+  font-size: 19px;
+  line-height: 1.25;
+}
+.dayOpen > svg {
+  position: absolute;
+  right: 20px;
+  top: 57px;
+  color: #818181;
+}
+.editEntry {
+  position: absolute;
+  top: 12px;
+  right: 20px;
+  font-size: 13px;
+  min-height: 44px;
+}
+.editEntry svg {
+  width: 15px;
+}
+.day:has(.dayOpen:hover) {
+  background: #fafbf8;
+}
+@media (max-width: 990px) {
+  main.wrap:has(.continuing) {
+    height: calc(100dvh - 80px - env(safe-area-inset-top));
+    padding: 2px 0 calc(92px + env(safe-area-inset-bottom));
+  }
+  .recordTools button,
+  .exports button {
+    font-size: 13px;
+    gap: 3px;
+  }
+  .day {
+    padding: 0 16px;
+  }
+  .dayOpen {
+    padding: 19px 0;
+  }
+  .dayOpen > svg {
+    right: 10px;
+    top: 51px;
+  }
+  .editEntry {
+    top: 8px;
+    right: 15px;
+  }
+  .recordTools .search {
+    gap: 5px;
+    padding: 10px 6px;
+  }
+  .recordName {
+    font-size: 10px;
+    letter-spacing: 0.6px;
+  }
+}
