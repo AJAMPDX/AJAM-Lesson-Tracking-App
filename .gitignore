@@ -9,3 +9,4 @@ next-env.d.ts
 *.wav
 *.webm
 .DS_Store
+public/pdfjs/

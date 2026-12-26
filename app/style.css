@@ -1073,3 +1073,114 @@ main:has(.continuing) .notice {
     letter-spacing: 0.6px;
   }
 }
+.pdfViewer {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #303332;
+  width: min(100%, 1000px);
+  max-width: 100%;
+  height: 94dvh;
+  max-height: 100dvh;
+}
+.pdfViewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.pdfViewer::backdrop {
+  background: #111b;
+}
+.pdfViewer p {
+  margin: auto;
+  text-align: center;
+  color: #fff;
+  padding: 20px;
+}
+.pdfTop,
+.pdfBar {
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  gap: 8px;
+  color: #222;
+}
+.pdfTop b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.pdfViewer button,
+.pdfViewer a {
+  min-width: 44px;
+  min-height: 44px;
+  flex: none;
+}
+.pdfViewer svg {
+  height: 22px;
+  width: 22px;
+}
+.pdfScroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+.pdfSheet {
+  background: white;
+  aspect-ratio: 8.5/11;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.pdfSheet + .pdfSheet {
+  margin-top: 9px;
+}
+.pdfSheet canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pdfSheet small {
+  text-align: center;
+  padding: 8px;
+}
+.pdfBar {
+  justify-content: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  gap: 4px;
+}
+.pdfBar span {
+  white-space: nowrap;
+}
+.pdfBar button:nth-of-type(3) {
+  margin-left: 16px;
+}
+@media (max-width: 750px) {
+  .pdfViewer {
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .pdfTop {
+    padding-top: calc(env(safe-area-inset-top) + 4px);
+  }
+  .pdfBar {
+    padding: 4px 0 calc(4px + env(safe-area-inset-bottom));
+    gap: 0;
+    justify-content: space-evenly;
+  }
+  .pdfBar button:nth-of-type(3) {
+    margin-left: 0;
+  }
+}

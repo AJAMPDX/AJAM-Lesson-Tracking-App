@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import {
   Folder,
+  FileText,
   Download,
   ArrowLeft,
   FileAudio,
   ChevronRight,
 } from "lucide-react";
+import PdfViewer from "./PdfViewer";
 import { db } from "./data";
 
 type Entry = {
@@ -19,6 +21,7 @@ type Entry = {
   codec: number;
   crc: string;
 };
+const isPdf = (x: Entry) => !!x.object_name && /\.pdf\s*$/i.test(x.path);
 const basename = (entry: Entry) =>
   entry.path.replace(/\/$/, "").split("/").pop()!;
 const parent = (path: string) => path.replace(/[^/]+\/?$/, "");
@@ -45,6 +48,7 @@ async function readAudio(zip: File, entry: Entry) {
   return blob;
 }
 export function Archive({ student }: { student: string | null }) {
+  const [preview, setPreview] = useState<Entry | null>(null);
   const [rows, setRows] = useState<Entry[]>([]),
     [dir, change] = useState<string | null>(null);
   const [zip, attach] = useState<File | null>(null),
@@ -123,6 +127,14 @@ export function Archive({ student }: { student: string | null }) {
   if (!rows.length) return error ? <p role="alert">{error}</p> : null;
   return (
     <div className="archive">
+      {preview?.object_name && (
+        <PdfViewer
+          objectName={preview.object_name}
+          name={basename(preview)}
+          size={preview.size}
+          close={() => setPreview(null)}
+        />
+      )}
       {dir === null ? (
         <button className="card row" onClick={() => enter(root)}>
           <Folder />
@@ -167,17 +179,20 @@ export function Archive({ student }: { student: string | null }) {
                 className="row"
                 key={x.id}
                 disabled={waiting || (x.kind === "media" && !zip)}
-                onClick={() => download(x)}
+                onClick={() => (isPdf(x) ? setPreview(x) : download(x))}
               >
                 {x.kind === "folder" ? (
                   <Folder />
                 ) : x.kind === "media" ? (
                   <FileAudio />
+                ) : isPdf(x) ? (
+                  <FileText />
                 ) : (
                   <Download />
                 )}
                 <span>
                   {basename(x)}
+                  {isPdf(x) && <small>View PDF</small>}
                   {x.kind === "media" && <small>From Archive.zip</small>}
                 </span>
                 {x.kind === "folder" && <ChevronRight />}

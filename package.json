@@ -4,7 +4,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "predev": "node prepare-pdf.mjs",
+    "prebuild": "node prepare-pdf.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",
@@ -15,6 +17,7 @@
     "docx": "9.21.0",
     "lucide-react": "1.96.0",
     "next": "16.5.3",
+    "pdfjs-dist": "6.5.438",
     "pdfmake": "0.3.16",
     "react": "19.3.1",
     "react-dom": "19.3.1",
