@@ -14,7 +14,6 @@ import {
   Search,
   LogIn,
   LogOut,
-  AudioLines,
   X,
   Music2,
 } from "lucide-react";
@@ -27,55 +26,6 @@ const date = (s: string) =>
     day: "numeric",
   });
 const today = () => new Date().toLocaleDateString("sv-SE");
-function Art() {
-  return (
-    <svg className="art" viewBox="0 0 350 240" aria-hidden>
-      <circle cx="220" cy="129" r="119" fill="#386756" />
-      {Array.from({ length: 13 }, (_, i) => (
-        <circle
-          key={i}
-          cx="220"
-          cy="129"
-          r={40 + i * 9}
-          fill="none"
-          stroke="#85a694"
-          opacity=".33"
-        />
-      ))}
-      <circle cx="220" cy="129" r="44" fill="#e3b36c" />
-      <circle cx="220" cy="129" r="8" fill="#193b33" />
-      <g transform="translate(14 203) rotate(-25)">
-        <rect width="450" height="160" y="-5" fill="#102e29" />
-        {Array.from({ length: 17 }, (_, i) => (
-          <rect
-            key={i}
-            x={i * 26}
-            width="24"
-            height="123"
-            rx="3"
-            fill="#fff2d7"
-          />
-        ))}
-        {Array.from({ length: 16 }, (_, i) =>
-          [2, 6].includes(i % 7) ? null : (
-            <rect
-              key={i}
-              x={i * 26 + 17}
-              width="15"
-              height="72"
-              rx="3"
-              fill="#152f29"
-            />
-          ),
-        )}
-      </g>
-      <path
-        fill="#ffda97"
-        d="M87 37q0 20 16 20-16 0-16 20 0-20-16-20 16 0 16-20M48 105q0 11 10 11-10 0-10 11 0-11-10-11 10 0 10-11"
-      />
-    </svg>
-  );
-}
 export default function App() {
   const [data, setData] = useState<Studio>(sample),
     [mode, setMode] = useState("demo"),
@@ -332,10 +282,19 @@ export default function App() {
     <>
       <header>
         <div className="wrap between">
-          <strong>
-            <AudioLines />
-            AJAM
-          </strong>
+          <button
+            className="brand"
+            disabled={recording}
+            onClick={() => go("Home")}
+            aria-label="Alan Jones Academy of Music home"
+          >
+            <img src="/ajam.png" alt="AJAM" />
+            <span>
+              Alan Jones
+              <br />
+              Academy of Music
+            </span>
+          </button>
           <nav>
             {nav.map((n) => {
               const Icon = {
@@ -420,7 +379,6 @@ export default function App() {
               {add()}
             </div>
             <section>
-              <Art />
               <div className="copy">
                 <label>
                   {lessons[0]
