@@ -63,8 +63,31 @@ export const sample: Studio = {
       student_id: "1",
       title: "Brushes and balance",
       summary: "Keep a continuous sweep under the accents.",
-      transcript: "",
+      transcript:
+        "Teacher — Keep the sweep going underneath.\n\nMaya — I can hear the accents more clearly now.",
       taught_on: "2026-12-15",
+      published: true,
+    },
+    {
+      id: "e",
+      student_id: "1",
+      title: "Hearing the form",
+      summary:
+        "Maya counted four-bar phrases and marked the start of each new chorus with a cymbal accent.",
+      transcript:
+        "Teacher — Can you hear where the next chorus starts?\n\nMaya — Yes, when I count in fours.",
+      taught_on: "2026-12-08",
+      published: true,
+    },
+    {
+      id: "f",
+      student_id: "1",
+      title: "Keeping time",
+      summary:
+        "We started with a steady quarter note and practiced keeping the pulse going when the metronome dropped out.",
+      transcript:
+        "Teacher — Let the click drop out for two bars.\n\nMaya — I speed up a little when it goes away.",
+      taught_on: "2026-12-01",
       published: true,
     },
   ],

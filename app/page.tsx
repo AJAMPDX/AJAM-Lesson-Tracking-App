@@ -18,6 +18,7 @@ import {
   Music2,
 } from "lucide-react";
 import { db, sample, loadStudio, Studio, Lesson, Student, Task } from "./data";
+import { StudentHistory, FolderName, fullDate } from "./StudentHistory";
 import { Record } from "./Record";
 
 const date = (s: string) =>
@@ -27,6 +28,10 @@ const date = (s: string) =>
   });
 const today = () => new Date().toLocaleDateString("sv-SE");
 export default function App() {
+  const [folder, browse] = useState<FolderName | null>(null);
+  const [selected, select] = useState("");
+  const [transcript, readTranscript] = useState(false);
+  const [origin, setOrigin] = useState("Lessons");
   const [data, setData] = useState<Studio>(sample),
     [mode, setMode] = useState("demo"),
     [page, setPage] = useState("Home");
@@ -88,12 +93,17 @@ export default function App() {
       if ((await db.auth.getSession()).data.session) await sync();
     });
   }, []);
-  function openLesson(x: Lesson) {
+  function openLesson(x: Lesson, showText = false) {
+    setOrigin(page === "Lesson" ? origin : page);
+    readTranscript(showText);
+    select(x.id);
     setLid(x.id);
     setSid(x.student_id);
     go("Lesson");
   }
   function profile(x: Student) {
+    browse(null);
+    select("");
     setSid(x.id);
     go("Profile");
   }
@@ -187,8 +197,8 @@ export default function App() {
     });
   }
   const nav = teacher
-    ? ["Home", "Students", "Record", "Lessons", "Practice"]
-    : ["Home", "Lessons", "Practice"];
+    ? ["Home", "Students", "Record", "Lessons"]
+    : ["Home", "Lessons"];
   const roster = (arr: Student[]) => (
     <div className="card">
       {arr.map((x, i) => (
@@ -302,7 +312,6 @@ export default function App() {
                 Students: Users,
                 Record: Mic,
                 Lessons: BookOpen,
-                Practice: ListChecks,
               }[n]!;
               return (
                 <button
@@ -315,7 +324,13 @@ export default function App() {
                       ? "active"
                       : ""
                   }
-                  onClick={() => go(n)}
+                  onClick={() => {
+                    if (!teacher && n === "Lessons") {
+                      browse(null);
+                      select("");
+                    }
+                    go(n);
+                  }}
                 >
                   <Icon />
                   {n}
@@ -450,8 +465,22 @@ export default function App() {
                   </>
                 ) : (
                   <>
-                    {section("Practice plan", "Practice")}
-                    {checklist(tasks.filter((x) => !x.done))}
+                    <h2>Lesson history</h2>
+                    <button
+                      className="card row"
+                      onClick={() => {
+                        browse(null);
+                        select("");
+                        go("Lessons");
+                      }}
+                    >
+                      <BookOpen />
+                      <span>
+                        My timeline
+                        <small>Transcripts, summaries and record</small>
+                      </span>
+                      <ChevronRight />
+                    </button>
                   </>
                 )}
               </div>
@@ -488,19 +517,25 @@ export default function App() {
               </h1>
               {add()}
             </div>
-            <h2>Lesson history</h2>
-            {history(lessons.filter((x) => x.student_id === sid))}
-            <h2>Assignments</h2>
-            {checklist(
-              tasks.filter((t) =>
-                lessons.some(
-                  (x) => x.student_id === sid && x.id === t.lesson_id,
-                ),
-              ),
-            )}
           </>
         )}
-        {page === "Lessons" && (
+        {((page === "Profile" && s) || (page === "Lessons" && !teacher)) && (
+          <>
+            {!teacher && <h1>My lessons</h1>}
+            <StudentHistory
+              lessons={lessons.filter((x) => !teacher || x.student_id === sid)}
+              selected={selected}
+              select={select}
+              folder={folder}
+              browse={(name) => {
+                browse(name);
+                window.scrollTo(0, 0);
+              }}
+              open={openLesson}
+            />
+          </>
+        )}
+        {page === "Lessons" && teacher && (
           <>
             <div className="between">
               <h1>Lessons</h1>
@@ -523,9 +558,11 @@ export default function App() {
         )}
         {page === "Lesson" && l && (
           <>
-            <button onClick={() => go("Lessons")}>
+            <button onClick={() => go(origin)}>
               <ArrowLeft />
-              Lessons
+              {origin === "Profile" || (!teacher && origin === "Lessons")
+                ? folder || "Timeline"
+                : origin}
             </button>
             <div className="between">
               <h1>{l.title}</h1>
@@ -534,27 +571,44 @@ export default function App() {
               )}
             </div>
             <p>
-              {s?.name} · {l.taught_on} ·{" "}
+              {s?.name} · {fullDate(l)} ·{" "}
               {l.published ? "Shared" : "Private draft"}
             </p>
-            <div className="card pad">
-              <h2>Lesson summary</h2>
-              <p>{l.summary || "No summary added."}</p>
-              <details>
-                <summary>Transcript</summary>
-                <p>{l.transcript || "No transcript added."}</p>
-              </details>
+            <div className="switch lessonTabs">
+              <button
+                className={!transcript ? "active" : ""}
+                aria-pressed={!transcript}
+                onClick={() => readTranscript(false)}
+              >
+                Summary
+              </button>
+              <button
+                className={transcript ? "active" : ""}
+                aria-pressed={transcript}
+                onClick={() => readTranscript(true)}
+              >
+                Transcript
+              </button>
             </div>
-            <div className="between">
-              <h2>Assignments</h2>
-              {teacher && (
-                <button onClick={() => show("Add assignment")}>
-                  <Plus />
-                  Add assignment
-                </button>
+            <div className="card pad lessonText">
+              {transcript ? (
+                <p>{l.transcript || "No transcript added yet."}</p>
+              ) : (
+                <>
+                  <p>{l.summary || "No summary added yet."}</p>
+                  <div className="between">
+                    <h2>Assignments</h2>
+                    {teacher && (
+                      <button onClick={() => show("Add assignment")}>
+                        <Plus />
+                        Add assignment
+                      </button>
+                    )}
+                  </div>
+                  {checklist(tasks.filter((t) => t.lesson_id === l.id))}
+                </>
               )}
             </div>
-            {checklist(tasks.filter((t) => t.lesson_id === lid))}
             {teacher && (
               <button
                 disabled={busy}
@@ -566,26 +620,6 @@ export default function App() {
                 {l.published ? "Return to draft" : "Share with student"}
               </button>
             )}
-          </>
-        )}
-        {page === "Practice" && (
-          <>
-            <h1>Practice</h1>
-            {lessons
-              .filter((x) => tasks.some((t) => t.lesson_id === x.id))
-              .map((x) => (
-                <div key={x.id}>
-                  <h2>
-                    <button onClick={() => openLesson(x)}>
-                      {teacher && person(x.student_id)?.name + " · "}
-                      {x.title}
-                      <ChevronRight />
-                    </button>
-                  </h2>
-                  {checklist(tasks.filter((t) => t.lesson_id === x.id))}
-                </div>
-              ))}
-            {!tasks.length && <p>No assignments yet.</p>}
           </>
         )}
         {page === "Record" && (
