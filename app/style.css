@@ -903,3 +903,27 @@ button:focus-visible {
     margin-bottom: 12px;
   }
 }
+.archive {
+  margin-top: 18px;
+}
+.archive h2 {
+  font-size: 17px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.archive .row span {
+  white-space: pre-wrap;
+}
+.archive .row > svg:first-child {
+  color: #537c1b;
+  width: 20px;
+}
+.archive .pad {
+  margin-bottom: 12px;
+}
+.archive .pad p {
+  padding: 0;
+}
+.archive input {
+  max-width: 100%;
+}

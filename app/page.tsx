@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { db, sample, loadStudio, Studio, Lesson, Student, Task } from "./data";
 import { StudentHistory, FolderName, fullDate } from "./StudentHistory";
+import { Archive } from "./Archive";
 import { Record } from "./Record";
 
 const date = (s: string) =>
@@ -109,6 +110,24 @@ export default function App() {
   }
   async function save(f: FormData) {
     const val = (k: string) => String(f.get(k) || "").trim();
+    if (modal === "Activate account") {
+      const result = await db.auth.signUp({
+        email: val("email"),
+        password: String(f.get("password")),
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (result.error) throw result.error;
+      if (result.data.session) {
+        await sync();
+        return;
+      }
+      show("Check your email");
+      return;
+    }
+    if (modal === "Check your email") {
+      show("Sign in");
+      return;
+    }
     if (modal === "Sign in") {
       const r = await db.auth.signInWithPassword({
         email: val("email"),
@@ -502,6 +521,7 @@ export default function App() {
             </div>
             {filter}
             {roster(people.filter((x) => matches(x.name + " " + x.instrument)))}
+            {!demo && !q && <Archive student={null} />}
           </>
         )}
         {page === "Profile" && s && (
@@ -533,6 +553,7 @@ export default function App() {
               }}
               open={openLesson}
             />
+            {teacher && !demo && s && <Archive key={s.id} student={s.id} />}
           </>
         )}
         {page === "Lessons" && teacher && (
@@ -651,16 +672,38 @@ export default function App() {
                 <X />
               </button>
             </div>
-            {modal === "Sign in" ? (
+            {modal === "Check your email" ? (
+              <p>
+                Confirm your email using the link from Supabase, then return to
+                AJAM and sign in with the password you just chose.
+              </p>
+            ) : modal === "Sign in" || modal === "Activate account" ? (
               <>
-                <p>Use your AJAM studio account. Demo changes are temporary.</p>
+                <p>
+                  {modal === "Sign in"
+                    ? "Sign in to open your private studio."
+                    : "Use your invited email and choose a password. Your lessons become available after email verification."}
+                </p>
                 <label>
                   Email
                   <input required type="email" name="email" />
                 </label>
                 <label>
                   Password
-                  <input required type="password" name="password" />
+                  <input
+                    required
+                    type="password"
+                    name="password"
+                    minLength={modal === "Activate account" ? 12 : 1}
+                    autoComplete={
+                      modal === "Activate account"
+                        ? "new-password"
+                        : "current-password"
+                    }
+                  />
+                  {modal === "Activate account" && (
+                    <small>At least 12 characters</small>
+                  )}
                 </label>
               </>
             ) : modal === "Add student" ? (
@@ -732,12 +775,29 @@ export default function App() {
             <button disabled={busy} className="primary">
               {busy
                 ? "Please wait…"
-                : modal === "Sign in"
-                  ? modal
-                  : modal === "New lesson"
-                    ? "Save draft"
-                    : "Save"}
+                : modal === "Check your email"
+                  ? "Return to sign in"
+                  : modal === "Activate account"
+                    ? "Send confirmation email"
+                    : modal === "Sign in"
+                      ? modal
+                      : modal === "New lesson"
+                        ? "Save draft"
+                        : "Save"}
             </button>
+            {(modal === "Sign in" || modal === "Activate account") && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  show(modal === "Sign in" ? "Activate account" : "Sign in")
+                }
+              >
+                {modal === "Sign in"
+                  ? "First time? Activate account"
+                  : "Back to sign in"}
+              </button>
+            )}
           </form>
         </div>
       )}
