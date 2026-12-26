@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env*
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+*.m4a
+*.mp3
+*.wav
+*.webm
+.DS_Store
