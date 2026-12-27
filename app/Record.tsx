@@ -44,7 +44,8 @@ export function Record({
   initial: Start | null;
   back: (s: Student) => void;
 }) {
-  const [student, setStudent] = useState(initial?.student || students[0]);
+  const available = students.filter(x => !x.archived);
+  const [student, setStudent] = useState(initial?.student || available[0]);
   const [capture, setCapture] = useState<Capture>();
   const [phase, setPhase] = useState<
     | "idle"
@@ -316,15 +317,16 @@ export function Record({
         {phase === "queued" ? <Check /> : <AudioLines />}
         {phase === "idle" ? (
           <>
+            {!available.length && <p>Add or restore a student to start a lesson.</p>}
             <label>
               Student
               <select
                 value={student?.id || ""}
                 onChange={(e) =>
-                  setStudent(students.find((x) => x.id === e.target.value))
+                  setStudent(available.find((x) => x.id === e.target.value))
                 }
               >
-                {students.map((x) => (
+                {available.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
                   </option>
@@ -332,9 +334,9 @@ export function Record({
               </select>
             </label>
             <button
-              disabled={!student}
+              disabled={!student || student.archived}
               className="primary startLesson"
-              onClick={() => student && start(microphone(student))}
+              onClick={() => student && !student.archived && start(microphone(student))}
             >
               <Mic />
               Start lesson
@@ -400,6 +402,7 @@ export function Record({
                 )}
                 <button
                   onClick={() => {
+                    if (student?.archived) setStudent(available[0]);
                     setPhase("idle");
                     setCapture(undefined);
                     setUrl("");

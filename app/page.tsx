@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
+  Archive,
+  ArchiveRestore,
   House,
   Users,
   Mic,
@@ -57,6 +59,10 @@ export default function App() {
     demo && !teacher
       ? data.students.filter((s) => s.id === sid)
       : data.students;
+  const [showArchived, setShowArchived] = useState(false);
+  const activeStudents = people.filter(x => !x.archived);
+  const archivedStudents = people.filter(x => x.archived);
+  const rosterStudents = showArchived ? archivedStudents : activeStudents;
   const lessons = data.lessons.filter(
     (l) =>
       teacher || (l.published && people.some((s) => s.id === l.student_id)),
@@ -69,6 +75,7 @@ export default function App() {
     l = lessons.find((x) => x.id === lid) || lessons[0];
   const go = (p: string) => {
     if (recording) return;
+    if (p === "Students" && page !== "Profile") setShowArchived(false);
     if (p !== "Record") setStartInput(null);
     setPage(p);
     search("");
@@ -94,6 +101,7 @@ export default function App() {
   async function sync() {
     const { data, teacher } = await loadStudio();
     setData(data);
+    setShowArchived(false);
     setMode(teacher ? "teacher" : "student");
     setSid(data.students[0]?.id || "");
     go("Home");
@@ -111,7 +119,24 @@ export default function App() {
     setSid(x.student_id);
     go("Lesson");
   }
+  async function changeArchive(student: Student) {
+    const archived = !student.archived;
+    if (archived && !window.confirm(
+      "Archive " + student.name + "? Their lessons, assignments and existing access will stay intact. You can restore them anytime."
+    )) return;
+    if (!demo) {
+      const result = await db.from("students").update({ archived })
+        .eq("id", student.id).select("id").single();
+      if (result.error) throw result.error;
+    }
+    setData(prev => ({
+      ...prev,
+      students: prev.students.map(x => x.id === student.id ? { ...x, archived } : x),
+    }));
+    setShowArchived(archived);
+  }
   function profile(x: Student) {
+    setShowArchived(!!x.archived);
     browse(null);
     select("");
     setSid(x.id);
@@ -438,7 +463,7 @@ export default function App() {
             <div className="stats">
               {(teacher
                 ? [
-                    [Users, people.length, "Students"],
+                    [Users, activeStudents.length, "Students"],
                     [BookOpen, lessons.length, "Lessons"],
                     [
                       ListChecks,
@@ -465,8 +490,8 @@ export default function App() {
               <div>
                 {teacher ? (
                   <>
-                    {section("Students", "Students")}
-                    {roster(people.slice(0, 4))}
+                    {section("Active students", "Students")}
+                    {roster(activeStudents.slice(0, 4))}
                   </>
                 ) : (
                   <>
@@ -505,8 +530,21 @@ export default function App() {
                 Add student
               </button>
             </div>
+            <div className="switch rosterTabs" role="group" aria-label="Student status">
+              {[false, true].map(archived => (
+                <button
+                  key={String(archived)}
+                  aria-pressed={archived === showArchived}
+                  className={archived === showArchived ? "active" : ""}
+                  onClick={() => setShowArchived(archived)}
+                >
+                  {archived ? "Archived" : "Active"}
+                  <span>{archived ? archivedStudents.length : activeStudents.length}</span>
+                </button>
+              ))}
+            </div>
             {filter}
-            {roster(people.filter((x) => matches(x.name + " " + x.instrument)))}
+            {roster(rosterStudents.filter((x) => matches(x.name + " " + x.instrument)))}
           </>
         )}
         {page === "Profile" && s && (
@@ -522,6 +560,15 @@ export default function App() {
               </h1>
             </div>
             {teacher && (
+              <div className="archiveAction">
+                {s.archived && <strong>Archived</strong>}
+                <button disabled={busy || recording} onClick={() => run(() => changeArchive(s))}>
+                  {s.archived ? <ArchiveRestore /> : <Archive />}
+                  {s.archived ? "Restore student" : "Archive student"}
+                </button>
+              </div>
+            )}
+            {teacher && !s.archived && (
               <button
                 className="primary startLesson"
                 disabled={busy || recording}

@@ -4,6 +4,7 @@ export const db = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
 );
 export type Student = {
+  archived?: boolean;
   user_id?: string | null;
   id: string;
   name: string;
@@ -129,7 +130,7 @@ export const sample: Studio = {
 export async function loadStudio() {
   const [teacher, students, lessons, tasks] = await Promise.all([
     db.from("teachers").select("id"),
-    db.from("students").select("id,name,instrument,user_id").order("name"),
+    db.from("students").select("id,name,instrument,user_id,archived").order("name"),
     db
       .from("lessons")
       .select("*")

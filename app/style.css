@@ -1413,3 +1413,33 @@ h1.summaryTitle {
 .primary.startLesson svg {
   color: inherit;
 }
+.switch.rosterTabs {
+  margin: 12px 0;
+  display: flex;
+  width: 100%;
+}
+.rosterTabs button {
+  flex: 1;
+  justify-content: center;
+  min-height: 42px;
+  font-size: 15px;
+}
+.rosterTabs span {
+  background: #0000000d;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.archiveAction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #625779;
+}
+.archiveAction button {
+  margin-left: auto;
+  font-size: 14px;
+  min-height: 44px;
+  color: #544a69;
+}
+.archiveAction svg { width: 18px; }
