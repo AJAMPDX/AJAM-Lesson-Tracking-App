@@ -687,32 +687,39 @@ export default function App() {
                 Transcript
               </button>
             </div>
-            <LessonDocument
-              key={l.id + String(transcript)}
-              lesson={l}
-              student={s?.name || ""}
-              transcript={transcript}
-              tasks={assigned}
-            />
             <div className="card pad lessonText">
+              {transcript && (
+                <LessonDocument
+                  key={l.id}
+                  lesson={l}
+                  student={s?.name || ""}
+                  transcript
+                  tasks={assigned}
+                />
+              )}
               {transcript ? (
                 <p>{l.transcript || "No transcript added yet."}</p>
               ) : (
-                <>
-                  {l.summary ? (
-                    <Summary sections={content.sections} />
-                  ) : (
-                    <p>No summary added yet.</p>
-                  )}
-                  <div className="between">
-                    <h2>Assignments</h2>
-                    {teacher && (
-                      <button onClick={() => show("Add assignment")}>
-                        <Plus />
-                        Add assignment
-                      </button>
-                    )}
-                  </div>
+                <Summary
+                  sections={content.sections}
+                  practice={[
+                    ...assigned.map((t) => t.instruction),
+                    ...content.extra,
+                  ]}
+                />
+              )}
+              {!transcript && (
+                <LessonDocument
+                  key={l.id}
+                  lesson={l}
+                  student={s?.name || ""}
+                  transcript={false}
+                  tasks={assigned}
+                />
+              )}
+              {!transcript && (
+                <details key={l.id} className="lessonPractice">
+                  <summary>Assignments</summary>
                   {content.extra.length > 0 && (
                     <ul className="practiceList">
                       {content.extra.map((item, i) => (
@@ -722,7 +729,13 @@ export default function App() {
                   )}
                   {(assigned.length > 0 || !content.extra.length) &&
                     checklist(assigned)}
-                </>
+                  {teacher && (
+                    <button onClick={() => show("Add assignment")}>
+                      <Plus />
+                      Add assignment
+                    </button>
+                  )}
+                </details>
               )}
             </div>
             {teacher && (

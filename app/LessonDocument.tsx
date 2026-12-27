@@ -116,9 +116,13 @@ export function LessonDocument({
   if (!(transcript ? lesson.transcript : lesson.summary)) return null;
   return (
     <>
-      <button disabled={state === "Preparing…"} onClick={preview}>
+      <button
+        className={transcript ? "" : "primary fullSummary"}
+        disabled={state === "Preparing…"}
+        onClick={preview}
+      >
         <FileText />
-        {state || "View " + (transcript ? "transcript" : "summary") + " PDF"}
+        {state || (transcript ? "View transcript PDF" : "View full summary")}
       </button>
       {file && (
         <PdfViewer

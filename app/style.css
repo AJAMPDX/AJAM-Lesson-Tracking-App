@@ -1351,3 +1351,32 @@ h1.summaryTitle {
     padding: 0;
   }
 }
+.lessonHighlights {
+  padding: 0 0 0 1.15em;
+  margin: 0 0 18px;
+  font:
+    16px/1.48 Arial,
+    sans-serif;
+  color: #222;
+  overflow-wrap: anywhere;
+  list-style: disc;
+}
+.lessonHighlights li {
+  padding-left: 4px;
+  margin-bottom: 10px;
+}
+.lessonHighlights li::marker {
+  color: #5d861e;
+  font-size: 1.05em;
+}
+.lessonPractice {
+  margin-top: 18px;
+}
+.lessonPractice summary {
+  font-weight: 650;
+}
+.lessonText .fullSummary {
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+}

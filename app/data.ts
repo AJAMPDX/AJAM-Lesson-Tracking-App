@@ -39,7 +39,7 @@ export const sample: Studio = {
       student_id: "1",
       title: "Finding the pocket",
       summary:
-        "Keep the ride cymbal relaxed and let the bass drum sit underneath it. We slowed the pattern down until the quarter notes felt even.",
+        "Keep the ride cymbal relaxed and let the bass drum sit underneath it. We slowed the pattern down until the quarter notes felt even. Maya noticed where she rushed when she played the ride alone.",
       transcript:
         "Teacher — What happens if you play the ride by itself?\n\nMaya — I can hear where I rush.\n\nTeacher — Stay there for five minutes each day, then bring the hi-hat in on two and four.",
       taught_on: "2026-12-22",
@@ -50,7 +50,7 @@ export const sample: Studio = {
       student_id: "2",
       title: "Space between chords",
       summary:
-        "Leave room for the soloist. Eli explored comping with two notes at a time.",
+        "Leave room for the soloist. Eli explored comping with two notes at a time. He left a pause after each chord to hear the next phrase.",
       transcript: "",
       taught_on: "2026-12-21",
       published: false,
@@ -60,7 +60,7 @@ export const sample: Studio = {
       student_id: "3",
       title: "A steady walking line",
       summary:
-        "Nora connected the roots using smaller steps. She practiced walking through a blues at a steady tempo.",
+        "Nora connected the roots using smaller steps. She practiced walking through a blues at a steady tempo. She listened for an even pulse across the bar line.",
       transcript: "",
       taught_on: "2026-12-19",
       published: true,
@@ -70,7 +70,7 @@ export const sample: Studio = {
       student_id: "1",
       title: "Brushes and balance",
       summary:
-        "Maya kept a continuous brush sweep underneath the accents. She heard the accents more clearly as the sweep settled.",
+        "Maya kept a continuous brush sweep underneath the accents. She heard the accents more clearly as the sweep settled. She kept the brush moving through each accent.",
       transcript:
         "Teacher — Keep the sweep going underneath.\n\nMaya — I can hear the accents more clearly now.",
       taught_on: "2026-12-15",
@@ -81,7 +81,7 @@ export const sample: Studio = {
       student_id: "1",
       title: "Hearing the form",
       summary:
-        "Maya counted four-bar phrases and marked the start of each new chorus with a cymbal accent.",
+        "Maya counted four-bar phrases and marked the start of each new chorus with a cymbal accent. She used the melody to check the start of each phrase. Counting in fours helped her hear the next chorus coming.",
       transcript:
         "Teacher — Can you hear where the next chorus starts?\n\nMaya — Yes, when I count in fours.",
       taught_on: "2026-12-08",
@@ -92,7 +92,7 @@ export const sample: Studio = {
       student_id: "1",
       title: "Keeping time",
       summary:
-        "We started with a steady quarter note and practiced keeping the pulse going when the metronome dropped out.",
+        "We started with a steady quarter note and practiced keeping the pulse going when the metronome dropped out. Maya heard herself speed up during the silence. She checked her timing when the click returned.",
       transcript:
         "Teacher — Let the click drop out for two bars.\n\nMaya — I speed up a little when it goes away.",
       taught_on: "2026-12-01",
