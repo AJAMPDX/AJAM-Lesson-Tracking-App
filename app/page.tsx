@@ -48,7 +48,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   const [recordQuery, recordSearch] = useState("");
   const [folder, browse] = useState<FolderName | null>(null);
   const [selected, select] = useState("");
-  const [transcript, readTranscript] = useState(false);
+  const [showTranscript, readTranscript] = useState(false);
   const [origin, setOrigin] = useState("Lessons");
   const [data, setData] = useState<Studio>(preview || sample),
     [mode, setMode] = useState(preview ? "student" : "demo"),
@@ -65,6 +65,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
     [recording, setRecording] = useState(false);
   const demo = mode.startsWith("demo"),
     teacher = mode === "demo" || mode === "teacher";
+  const transcript = teacher && showTranscript;
   const [showArchived, setShowArchived] = useState(false);
   const people = useMemo(() =>
     demo && !teacher ? data.students.filter(x => x.id === sid) : data.students,
@@ -155,7 +156,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   }, [preview]);
   function openLesson(x: Lesson, showText = false) {
     setOrigin(page === "Lesson" ? origin : page);
-    readTranscript(showText);
+    readTranscript(teacher && showText);
     select(x.id);
     setLid(x.id);
     setSid(x.student_id);
@@ -579,7 +580,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
                       <BookOpen />
                       <span>
                         My timeline
-                        <small>Transcripts, summaries and record</small>
+                        <small>Summaries, assignments and lesson record</small>
                       </span>
                       <ChevronRight />
                     </button>
@@ -680,6 +681,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
           <>
             {!teacher && <h1>My lessons</h1>}
             <StudentHistory
+              teacher={teacher}
               student={s?.name || ""}
               tasks={tasks}
               lessons={lessons.filter((x) => !teacher || x.student_id === sid)}
@@ -755,7 +757,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
               {transcript ? s?.name + " · " + fullDate(l) : l.title} ·{" "}
               {l.published ? "Shared" : "Private draft"}
             </p>
-            <div className="switch lessonTabs">
+            {teacher && <div className="switch lessonTabs">
               <button
                 className={!transcript ? "active" : ""}
                 aria-pressed={!transcript}
@@ -770,7 +772,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
               >
                 Transcript
               </button>
-            </div>
+            </div>}
             <div key={transcript ? "transcript" : "summary"} className="card pad lessonText">
               {transcript && (
                 <LessonDocument

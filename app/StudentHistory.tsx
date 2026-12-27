@@ -24,6 +24,7 @@ export function fullDate(x: Lesson) {
   });
 }
 type Props = {
+  teacher: boolean;
   children: React.ReactNode;
   lessons: Lesson[];
   tasks: Task[];
@@ -35,6 +36,7 @@ type Props = {
   open: (lesson: Lesson, transcript: boolean) => void;
 };
 export function StudentHistory({
+  teacher,
   children,
   lessons,
   tasks,
@@ -52,7 +54,7 @@ export function StudentHistory({
   const active = chronological[position];
   const jump = (i: number) => select(chronological[i].id);
   const progress = last > 0 ? (100 * position) / last : 100;
-  const transcript = folder === folders[0],
+  const transcript = teacher && folder === folders[0],
     record = folder === folders[2];
   const entries = record ? chronological : lessons;
   const byLesson = new Map<string, Task[]>();
@@ -158,9 +160,9 @@ export function StudentHistory({
           <p>Lessons will appear here in date order.</p>
         )}
       </div>
-      {!folder ? (
+      {!folder || (!teacher && folder === folders[0]) ? (
         <div className="folders">
-          {folders.map((name, i) => (
+          {folders.map((name, i) => !teacher && i === 0 ? null : (
             <button
               key={name}
               className="card row"
@@ -172,7 +174,7 @@ export function StudentHistory({
                 <small>
                   {
                     [
-                      lessons.filter((x) => x.transcript.trim()).length +
+                      lessons.filter((x) => x.transcript?.trim()).length +
                         " of " +
                         lessons.length +
                         " available",

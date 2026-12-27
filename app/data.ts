@@ -134,27 +134,35 @@ export async function loadStudio() {
     db.from("students").select("id,name,instrument,additional_instruments,user_id,archived").order("name"),
     db
       .from("lessons")
-      .select("*")
+      .select("id,student_id,title,summary,taught_on,published,created_at")
       .order("taught_on", { ascending: false })
       .order("created_at", { ascending: false }),
     db.from("assignments").select("*").order("created_at"),
   ]);
   for (const r of [teacher, students, lessons, tasks])
     if (r.error) throw r.error;
+  const visible: Lesson[] = (lessons.data || []).map(x => ({ ...x, transcript: "" }));
   if (teacher.data?.length) {
-    const notes = await db
-      .from("continuing_notes")
-      .select("lesson_id,heading,note");
+    const [notes, transcripts] = await Promise.all([
+      db.from("continuing_notes").select("lesson_id,heading,note"),
+      db.rpc("instructor_transcripts"),
+    ]);
     if (notes.error) throw notes.error;
+    if (transcripts.error) throw transcripts.error;
     const index = new Map(notes.data.map((n) => [n.lesson_id, n]));
-    for (const lesson of lessons.data || [])
+    const text = new Map<string, string>(transcripts.data.map(
+      (row: {lesson_id: string; transcript: string}) => [row.lesson_id, row.transcript]
+    ));
+    for (const lesson of visible) {
       lesson.brief = index.get(lesson.id);
+      lesson.transcript = text.get(lesson.id) || "";
+    }
   }
   return {
     teacher: !!teacher.data?.length,
     data: {
       students: students.data!,
-      lessons: lessons.data!,
+      lessons: visible,
       tasks: tasks.data!,
     } as Studio,
   };
