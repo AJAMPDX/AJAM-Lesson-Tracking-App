@@ -10,11 +10,13 @@ export function LessonDocument({
   student,
   transcript,
   tasks,
+  trigger,
 }: {
   lesson: Lesson;
   student: string;
   transcript: boolean;
   tasks: Task[];
+  trigger?: (preview: () => void, state: string) => React.ReactNode;
 }) {
   const [file, setFile] = useState<Blob | null>(null);
   const [state, setState] = useState("");
@@ -116,6 +118,7 @@ export function LessonDocument({
   if (!(transcript ? lesson.transcript : lesson.summary)) return null;
   return (
     <>
+      {trigger ? trigger(preview, state) : (
       <button
         className={transcript ? "" : "primary fullSummary"}
         disabled={state === "Preparing…"}
@@ -123,7 +126,7 @@ export function LessonDocument({
       >
         <FileText />
         {state || (transcript ? "View transcript PDF" : "View full summary")}
-      </button>
+      </button>)}
       {file && (
         <PdfViewer
           objectName={file}

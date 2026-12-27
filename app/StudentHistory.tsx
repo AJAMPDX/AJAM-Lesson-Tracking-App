@@ -6,7 +6,8 @@ import {
   Folder,
   ArrowRight,
 } from "lucide-react";
-import type { Lesson } from "./data";
+import { LessonDocument } from "./LessonDocument";
+import type { Lesson, Task } from "./data";
 
 export const folders = [
   "Transcripts",
@@ -25,6 +26,8 @@ export function fullDate(x: Lesson) {
 type Props = {
   children: React.ReactNode;
   lessons: Lesson[];
+  tasks: Task[];
+  student: string;
   selected: string;
   select: (id: string) => void;
   folder: FolderName | null;
@@ -34,6 +37,8 @@ type Props = {
 export function StudentHistory({
   children,
   lessons,
+  tasks,
+  student,
   selected,
   select,
   folder,
@@ -190,6 +195,30 @@ export function StudentHistory({
                   key={x.id}
                   className={"entry " + (record ? "recordEntry" : "")}
                 >
+                  {folder === folders[1] ? (
+                    x.summary.trim() ? (
+                      <LessonDocument
+                        lesson={x}
+                        student={student}
+                        transcript={false}
+                        tasks={tasks.filter(t => t.lesson_id === x.id)}
+                        trigger={(preview, state) => (
+                          <button className="row" onClick={preview} disabled={state === "Preparing…"}>
+                            <span>
+                              <small>{fullDate(x)}{!x.published ? " · Draft" : ""}</small>
+                              {x.title}
+                              {state && <small role="status">{state}</small>}
+                            </span>
+                            <ChevronRight />
+                          </button>
+                        )}
+                      />
+                    ) : (
+                      <button className="row" disabled>
+                        <span><small>{fullDate(x)}</small>{x.title}<small>Summary pending</small></span>
+                      </button>
+                    )
+                  ) : (
                   <button className="row" onClick={() => open(x, transcript)}>
                     <span>
                       <small>
@@ -203,6 +232,7 @@ export function StudentHistory({
                     </span>
                     <ChevronRight />
                   </button>
+                  )}
                   {record && (
                     <p>{excerpt(x.summary) || "No summary added yet."}</p>
                   )}

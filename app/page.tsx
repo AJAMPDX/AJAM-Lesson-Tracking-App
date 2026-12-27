@@ -551,6 +551,8 @@ export default function App() {
           <>
             {!teacher && <h1>My lessons</h1>}
             <StudentHistory
+              student={s?.name || ""}
+              tasks={tasks}
               lessons={lessons.filter((x) => !teacher || x.student_id === sid)}
               selected={selected}
               select={select}
