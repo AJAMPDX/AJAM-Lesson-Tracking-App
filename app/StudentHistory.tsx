@@ -1,3 +1,4 @@
+import { excerpt } from "./summary";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -11,6 +12,7 @@ export const folders = [
   "Transcripts",
   "Lesson summaries",
   "Continuing lesson record",
+  "Assignments",
 ] as const;
 export type FolderName = (typeof folders)[number];
 export function fullDate(x: Lesson) {
@@ -21,6 +23,7 @@ export function fullDate(x: Lesson) {
   });
 }
 type Props = {
+  children: React.ReactNode;
   lessons: Lesson[];
   selected: string;
   select: (id: string) => void;
@@ -29,6 +32,7 @@ type Props = {
   open: (lesson: Lesson, transcript: boolean) => void;
 };
 export function StudentHistory({
+  children,
   lessons,
   selected,
   select,
@@ -132,7 +136,7 @@ export function StudentHistory({
                 </button>
               )}
             </div>
-            <p>{active.summary || "No summary added yet."}</p>
+            <p>{excerpt(active.summary) || "No summary added yet."}</p>
             <button onClick={() => open(active, transcript)}>
               {transcript ? "Open transcript" : "Open summary"} <ArrowRight />
             </button>
@@ -161,6 +165,7 @@ export function StudentHistory({
                         " available",
                       "By date · Includes assignments",
                       "All lessons · Oldest first",
+                      "View PDFs",
                     ][i]
                   }
                 </small>
@@ -176,30 +181,36 @@ export function StudentHistory({
             All folders
           </button>
           <h2 className="folderTitle">{folder}</h2>
-          <div className="card">
-            {entries.map((x) => (
-              <div
-                key={x.id}
-                className={"entry " + (record ? "recordEntry" : "")}
-              >
-                <button className="row" onClick={() => open(x, transcript)}>
-                  <span>
-                    <small>
-                      {fullDate(x)}
-                      {!x.published ? " · Draft" : ""}
-                    </small>
-                    {x.title}
-                    {transcript && !x.transcript.trim() && (
-                      <small>Transcript pending</small>
-                    )}
-                  </span>
-                  <ChevronRight />
-                </button>
-                {record && <p>{x.summary || "No summary added yet."}</p>}
-              </div>
-            ))}
-            {!entries.length && <p>No lessons yet.</p>}
-          </div>
+          {folder === "Assignments" ? (
+            children
+          ) : (
+            <div className="card">
+              {entries.map((x) => (
+                <div
+                  key={x.id}
+                  className={"entry " + (record ? "recordEntry" : "")}
+                >
+                  <button className="row" onClick={() => open(x, transcript)}>
+                    <span>
+                      <small>
+                        {fullDate(x)}
+                        {!x.published ? " · Draft" : ""}
+                      </small>
+                      {x.title}
+                      {transcript && !x.transcript.trim() && (
+                        <small>Transcript pending</small>
+                      )}
+                    </span>
+                    <ChevronRight />
+                  </button>
+                  {record && (
+                    <p>{excerpt(x.summary) || "No summary added yet."}</p>
+                  )}
+                </div>
+              ))}
+              {!entries.length && <p>No lessons yet.</p>}
+            </div>
+          )}
         </>
       )}
     </>

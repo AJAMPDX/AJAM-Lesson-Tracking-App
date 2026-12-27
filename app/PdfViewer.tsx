@@ -9,7 +9,7 @@ import { db } from "./data";
 
 type Props = {
   name: string;
-  objectName: string;
+  objectName: string | Blob;
   size: number;
   close: () => void;
 };
@@ -109,9 +109,10 @@ export default function PdfViewer({ name, objectName, size, close }: Props) {
       url = "",
       task: PDFDocumentLoadingTask | undefined;
     async function load() {
-      const result = await db.storage
-        .from("lesson-archive")
-        .download(objectName);
+      const result =
+        typeof objectName !== "string"
+          ? { data: objectName, error: null }
+          : await db.storage.from("lesson-archive").download(objectName);
       if (!active) return;
       if (result.error || !result.data || result.data.size !== size)
         throw Error();

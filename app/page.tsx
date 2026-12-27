@@ -20,7 +20,9 @@ import {
 import { db, sample, loadStudio, Studio, Lesson, Student, Task } from "./data";
 import { StudentHistory, FolderName, fullDate } from "./StudentHistory";
 import { Continuing } from "./Continuing";
-import { Archive } from "./Archive";
+import { Summary } from "./Summary";
+import { lessonContent } from "./summary";
+import { Assignments } from "./Assignments";
 import { Record } from "./Record";
 
 const date = (s: string) =>
@@ -309,6 +311,8 @@ export default function App() {
   const matches = (value: string) =>
     value.toLowerCase().includes(q.toLowerCase());
   const edit = modal === "Edit lesson";
+  const assigned = tasks.filter((t) => t.lesson_id === l?.id);
+  const content = lessonContent(l?.summary || "", assigned);
   return (
     <>
       <header>
@@ -525,7 +529,6 @@ export default function App() {
             </div>
             {filter}
             {roster(people.filter((x) => matches(x.name + " " + x.instrument)))}
-            {!demo && !q && <Archive student={null} />}
           </>
         )}
         {page === "Profile" && s && (
@@ -562,8 +565,18 @@ export default function App() {
                 window.scrollTo(0, 0);
               }}
               open={openLesson}
-            />
-            {teacher && !demo && s && <Archive key={s.id} student={s.id} />}
+            >
+              {s && (
+                <Assignments
+                  key={s.id}
+                  student={s}
+                  lessons={lessons}
+                  tasks={tasks}
+                  originals={teacher && !demo}
+                  open={openLesson}
+                />
+              )}
+            </StudentHistory>
           </>
         )}
         {page === "Continuing lesson record" && teacher && s && (
@@ -614,13 +627,22 @@ export default function App() {
                 : origin}
             </button>
             <div className="between">
-              <h1>{l.title}</h1>
+              <h1 className="summaryTitle">
+                {transcript
+                  ? l.title
+                  : s?.name +
+                    " — Lesson Summary — " +
+                    new Date(l.taught_on + "T12:00:00").toLocaleDateString(
+                      "en-US",
+                      { month: "long", day: "numeric", year: "numeric" },
+                    )}
+              </h1>
               {teacher && (
                 <button onClick={() => show("Edit lesson")}>Edit lesson</button>
               )}
             </div>
             <p>
-              {s?.name} · {fullDate(l)} ·{" "}
+              {transcript ? s?.name + " · " + fullDate(l) : l.title} ·{" "}
               {l.published ? "Shared" : "Private draft"}
             </p>
             <div className="switch lessonTabs">
@@ -644,7 +666,11 @@ export default function App() {
                 <p>{l.transcript || "No transcript added yet."}</p>
               ) : (
                 <>
-                  <p>{l.summary || "No summary added yet."}</p>
+                  {l.summary ? (
+                    <Summary sections={content.sections} />
+                  ) : (
+                    <p>No summary added yet.</p>
+                  )}
                   <div className="between">
                     <h2>Assignments</h2>
                     {teacher && (
@@ -654,7 +680,15 @@ export default function App() {
                       </button>
                     )}
                   </div>
-                  {checklist(tasks.filter((t) => t.lesson_id === l.id))}
+                  {content.extra.length > 0 && (
+                    <ul className="practiceList">
+                      {content.extra.map((item, i) => (
+                        <li key={i}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {(assigned.length > 0 || !content.extra.length) &&
+                    checklist(assigned)}
                 </>
               )}
             </div>
@@ -787,6 +821,9 @@ export default function App() {
                   Summary
                   <textarea
                     name="summary"
+                    placeholder={
+                      "## Lesson overview\nShort paragraph…\n\n## Topic\n- Key point\n\n## Assignments\n- Practice task"
+                    }
                     defaultValue={edit ? l.summary : ""}
                   />
                 </label>

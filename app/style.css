@@ -1273,3 +1273,81 @@ main:has(.continuing) .notice {
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
+.folders {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.folders .row:nth-child(4) > svg:first-child {
+  color: #ae671c;
+}
+@media (max-width: 1050px) {
+  .folders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.assignmentRow {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.assignmentRow > .row {
+  flex: 1;
+  border: 0;
+  min-width: 0;
+}
+.assignmentRow > button:last-child {
+  padding: 12px;
+  font-size: 14px;
+}
+h1.summaryTitle {
+  font:
+    bold clamp(21px, 3vw, 28px)/1.28 Arial,
+    sans-serif;
+  text-transform: none;
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+}
+.summaryBody,
+.practiceList,
+.lessonText .row span {
+  font:
+    16px/1.55 Arial,
+    sans-serif;
+  color: #222;
+  overflow-wrap: anywhere;
+}
+.summaryBody h2,
+.lessonText .between h2 {
+  font:
+    bold 19px/1.3 Arial,
+    sans-serif;
+  letter-spacing: -0.015em;
+  margin: 24px 0 8px;
+}
+.summaryBody h2:first-child,
+.lessonText .between h2 {
+  margin: 0 0 8px;
+}
+.summaryBody p {
+  margin: 0 0 12px;
+  white-space: normal;
+  line-height: 1.55;
+}
+.summaryBody ul,
+.summaryBody ol,
+.practiceList {
+  padding-left: 1.35em;
+  margin: 8px 0 16px;
+}
+.summaryBody li,
+.practiceList li {
+  margin: 0 0 9px;
+  padding-left: 0.15em;
+}
+@media (max-width: 600px) {
+  .between:has(> .summaryTitle) {
+    display: block;
+  }
+  .between:has(> .summaryTitle) button {
+    padding: 0;
+  }
+}
