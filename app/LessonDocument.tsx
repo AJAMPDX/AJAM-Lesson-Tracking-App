@@ -29,12 +29,34 @@ export function LessonDocument({
   async function preview() {
     setState("Preparing…");
     try {
+      if (!transcript) {
+        try {
+          const { summaryPdf } = await import("./summaryPdf");
+          setFile(await summaryPdf(student, lesson, tasks));
+          setState("");
+          return;
+        } catch {
+          // Fall through to the embedded Unicode font for unsupported glyphs.
+        }
+      }
       const pdf = (await import("pdfmake/build/pdfmake")).default;
       pdf.addVirtualFileSystem(
         (await import("pdfmake/build/vfs_fonts")).default,
       );
       const content: Content[] = [
-        { text: title, bold: true, fontSize: 17, margin: [0, 0, 0, 14] },
+        {
+          text: transcript
+            ? title
+            : student +
+              " — Lesson Summary — " +
+              new Date(lesson.taught_on + "T12:00:00").toLocaleDateString(
+                "en-US",
+                { month: "long", day: "numeric", year: "numeric" },
+              ),
+          bold: true,
+          fontSize: 18,
+          margin: [0, 0, 0, 14],
+        },
       ];
       const heading = (text: string) =>
         content.push({ text, fontSize: 14, bold: true, margin: [0, 10, 0, 6] });
@@ -55,7 +77,7 @@ export function LessonDocument({
         if (items.length) {
           heading("Assignments");
           content.push({
-            ul: items.map((text) => ({
+            stack: items.map((text) => ({
               text,
               margin: [0, 0, 0, 7] as [number, number, number, number],
             })),
@@ -66,15 +88,23 @@ export function LessonDocument({
         await pdf
           .createPdf({
             pageSize: "LETTER",
-            pageMargins: 46,
-            defaultStyle: { fontSize: 11 },
+            pageMargins: transcript ? 46 : 61,
+            defaultStyle: { fontSize: transcript ? 11 : 10 },
             content,
-            footer: (p, total) => ({
-              text:
-                date + "    /    " + student + "    /    " + p + " of " + total,
-              margin: [46, 10],
-              fontSize: 9,
-            }),
+            footer: !transcript
+              ? undefined
+              : (p, total) => ({
+                  text:
+                    date +
+                    "    /    " +
+                    student +
+                    "    /    " +
+                    p +
+                    " of " +
+                    total,
+                  margin: [46, 10],
+                  fontSize: 9,
+                }),
           })
           .getBlob(),
       );
