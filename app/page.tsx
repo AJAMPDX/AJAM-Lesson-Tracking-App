@@ -24,7 +24,7 @@ import { LessonDocument } from "./LessonDocument";
 import { Summary } from "./Summary";
 import { lessonContent } from "./summary";
 import { Assignments } from "./Assignments";
-import { Record } from "./Record";
+import { Record, microphone } from "./Record";
 
 const date = (s: string) =>
   new Date(s + "T12:00:00").toLocaleDateString("en-US", {
@@ -41,6 +41,9 @@ export default function App() {
   const [data, setData] = useState<Studio>(sample),
     [mode, setMode] = useState("demo"),
     [page, setPage] = useState("Home");
+  const [startInput, setStartInput] = useState<ReturnType<
+    typeof microphone
+  > | null>(null);
   const [sid, setSid] = useState("1"),
     [lid, setLid] = useState("a"),
     [modal, setModal] = useState(""),
@@ -66,6 +69,7 @@ export default function App() {
     l = lessons.find((x) => x.id === lid) || lessons[0];
   const go = (p: string) => {
     if (recording) return;
+    if (p !== "Record") setStartInput(null);
     setPage(p);
     search("");
     setError("");
@@ -561,6 +565,21 @@ export default function App() {
               </h1>
               {add()}
             </div>
+            {teacher && (
+              <button
+                className="primary startLesson"
+                disabled={busy || recording}
+                onClick={() => {
+                  const input = microphone(s);
+                  setStartInput(input);
+                  go("Record");
+                  setRecording(true);
+                }}
+              >
+                <Mic />
+                Start lesson
+              </button>
+            )}
             {teacher &&
               !demo &&
               (s.user_id ? (
@@ -751,10 +770,16 @@ export default function App() {
             )}
           </>
         )}
-        {page === "Record" && (
+        {page === "Record" && teacher && (
           <>
             <h1>Recording</h1>
-            <Record busy={setRecording} />
+            <Record
+              busy={setRecording}
+              initial={startInput}
+              students={people}
+              back={profile}
+              demo={demo}
+            />
           </>
         )}
       </main>

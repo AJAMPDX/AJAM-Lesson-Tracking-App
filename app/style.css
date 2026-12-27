@@ -1380,3 +1380,39 @@ h1.summaryTitle {
   width: 100%;
   margin: 0;
 }
+.startLesson,
+.stopLesson {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+  font-size: 16px;
+  margin: 8px 0 14px;
+}
+.stopLesson {
+  color: white;
+  background: #af3229;
+  border-radius: 12px;
+}
+.recorder strong,
+.recorder small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.recorder label {
+  flex-direction: column;
+  text-align: left;
+}
+.recorder select {
+  width: 100%;
+  margin-top: 8px;
+}
+.recorder h1 {
+  font-variant-numeric: tabular-nums;
+}
+.recorder progress {
+  width: 100%;
+  accent-color: #609026;
+}
+.recorder .stopLesson:hover {
+  background: #91251f;
+}
