@@ -21,7 +21,7 @@ import {
   Music2,
 } from "lucide-react";
 import { db, emptyStudio, loadStudio, Studio, Lesson, Student, Task } from "./data";
-import { Rename, type RenameItem } from "./Rename";
+import { EnsembleNumber, Rename, type RenameItem } from "./Rename";
 import { StudentHistory, FolderName, fullDate } from "./StudentHistory";
 import { Continuing } from "./Continuing";
 import { LessonDocument } from "./LessonDocument";
@@ -641,6 +641,14 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
             {teacher && (
               <div className="archiveAction">
                 {rename("profile",s.id,s.name)}
+                {owner && !preview && s.ensemble && <EnsembleNumber id={s.id} current={s.ensemble.number}
+                  people={people} disabled={busy || recording}
+                  saved={changes => setData(prev => ({...prev, students: prev.students.map(x => {
+                    const number = changes.get(x.id);
+                    if (!number || !x.ensemble) return x;
+                    return {...x, ensemble: {...x.ensemble, number},
+                      name: x.name === "Ensemble " + x.ensemble.number ? "Ensemble " + number : x.name};
+                  })}))} />}
                 {s.archived && <strong>Archived</strong>}
                 {s.ensemble ? <button disabled={busy || recording} onClick={() => editGroup(s)}><Users /> Edit members</button> :
                 <button disabled={busy || recording} onClick={() => show("Edit instruments")}>
