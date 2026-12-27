@@ -5,11 +5,10 @@ import {
   ArrowDown,
   ChevronRight,
   Search,
-  Pencil,
   FileText,
   FileDown,
 } from "lucide-react";
-import { db, Lesson, Student } from "./data";
+import { Lesson, Student } from "./data";
 import { exportRecord } from "./exportRecord";
 const stamp = (s: string) =>
   s.slice(5, 7) + "." + s.slice(8, 10) + "." + s.slice(2, 4);
@@ -28,10 +27,8 @@ function brief(l: Lesson) {
 type Props = {
   student: Student;
   lessons: Lesson[];
-  demo: boolean;
   back: () => void;
   open: (x: Lesson) => void;
-  save: (x: Lesson) => void;
   focusId: string;
   query: string;
   search: (s: string) => void;
@@ -39,17 +36,14 @@ type Props = {
 export function Continuing({
   student,
   lessons,
-  demo,
   back,
   open,
-  save,
   focusId,
   query,
   search,
 }: Props) {
   const list = useRef<HTMLDivElement>(null);
-  const [edit, setEdit] = useState(""),
-    [error, fail] = useState(""),
+  const [error, fail] = useState(""),
     [busy, setBusy] = useState(false);
   const entries = lessons
     .slice()
@@ -148,7 +142,7 @@ export function Continuing({
         {entries.length} {entries.length === 1 ? "lesson" : "lessons"} · Oldest
         first
       </small>
-      {error && !edit && <p role="alert">{error}</p>}
+      {error && <p role="alert">{error}</p>}
       <div
         ref={list}
         className="recordList card"
@@ -173,86 +167,6 @@ export function Continuing({
               <span>{note}</span>
               <ChevronRight />
             </button>
-            <button
-              className="editEntry"
-              aria-label={"Edit entry " + date}
-              onClick={() => {
-                fail("");
-                setEdit(l.id);
-              }}
-            >
-              <Pencil />
-              Edit
-            </button>
-            {edit === l.id && (
-              <div className="overlay">
-                <form
-                  role="dialog"
-                  aria-label="Edit record entry"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const fields = new FormData(event.currentTarget);
-                    const row = {
-                      lesson_id: l.id,
-                      heading: String(fields.get("heading")).trim(),
-                      note: String(fields.get("note")).trim(),
-                    };
-                    run(async () => {
-                      if (!row.heading || !row.note)
-                        throw Error("Enter a title and a short summary.");
-                      if (!demo) {
-                        const result = await db
-                          .from("continuing_notes")
-                          .upsert(row)
-                          .select("lesson_id")
-                          .single();
-                        if (result.error) throw result.error;
-                      }
-                      save({ ...l, brief: row });
-                      setEdit("");
-                    });
-                  }}
-                >
-                  <h2>Edit entry · {date}</h2>
-                  <small>
-                    Only the instructor sees changes to this record.
-                  </small>
-                  <label>
-                    Title
-                    <input
-                      name="heading"
-                      required
-                      maxLength={120}
-                      defaultValue={heading}
-                    />
-                  </label>
-                  <label>
-                    Summary · 2–3 sentences
-                    <textarea
-                      name="note"
-                      rows={6}
-                      required
-                      maxLength={2400}
-                      defaultValue={note}
-                    />
-                  </label>
-                  {error && <p role="alert">{error}</p>}
-                  <button className="primary" disabled={busy}>
-                    Save entry
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setEdit("");
-                      fail("");
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </form>
-              </div>
-            )}
           </div>
         ))}
       </div>

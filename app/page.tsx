@@ -175,40 +175,9 @@ export default function App() {
       });
       setData({ ...data, students: [student, ...data.students] });
       profile(student);
-    } else if (modal === "Add assignment") {
-      const t = await insert("assignments", {
-        lesson_id: l.id,
-        instruction: val("instruction"),
-      });
-      setData({ ...data, tasks: [...data.tasks, { ...t, done: false }] });
-      show("");
-    } else {
-      const fields = {
-        title: val("title"),
-        summary: val("summary"),
-        transcript: val("transcript"),
-      };
-      if (modal === "Edit lesson") {
-        await updateLesson(fields);
-        show("");
-        return;
-      }
-      const x = await insert("lessons", {
-        ...fields,
-        student_id: val("student"),
-        taught_on: val("date"),
-      });
-      const lesson = { ...x, published: false };
-      setData({
-        ...data,
-        lessons: [lesson, ...data.lessons].sort((a, b) =>
-          b.taught_on.localeCompare(a.taught_on),
-        ),
-      });
-      openLesson(lesson);
     }
   }
-  async function updateLesson(fields: Partial<Lesson>) {
+  async function updateLesson(fields: Pick<Lesson, "published">) {
     if (!demo) {
       const r = await db
         .from("lessons")
@@ -309,16 +278,6 @@ export default function App() {
       </button>
     </div>
   );
-  const add = () =>
-    teacher && (
-      <button
-        className="primary"
-        onClick={() => show(s ? "New lesson" : "Add student")}
-      >
-        <Plus />
-        {s ? "New lesson" : "Add student"}
-      </button>
-    );
   const filter = (
     <label className="search">
       <Search />
@@ -331,7 +290,6 @@ export default function App() {
   );
   const matches = (value: string) =>
     value.toLowerCase().includes(q.toLowerCase());
-  const edit = modal === "Edit lesson";
   const assigned = tasks.filter((t) => t.lesson_id === l?.id);
   const content = lessonContent(l?.summary || "", assigned);
   return (
@@ -439,7 +397,6 @@ export default function App() {
                     ? "Hi, " + s.name.split(" ")[0] + "."
                     : "My lessons"}
               </h1>
-              {add()}
             </div>
             <section>
               <div className="copy">
@@ -470,9 +427,9 @@ export default function App() {
                 ) : (
                   teacher && (
                     <button
-                      onClick={() => show(s ? "New lesson" : "Add student")}
+                      onClick={() => s ? go("Students") : show("Add student")}
                     >
-                      {s ? "New lesson" : "Add student"}
+                      {s ? "Choose student" : "Add student"}
                     </button>
                   )
                 )}
@@ -563,7 +520,6 @@ export default function App() {
                 {s.name}
                 <small>{s.instrument}</small>
               </h1>
-              {add()}
             </div>
             {teacher && (
               <button
@@ -628,25 +584,17 @@ export default function App() {
           <Continuing
             student={s}
             lessons={lessons.filter((x) => x.student_id === s.id)}
-            demo={demo}
             back={() => go("Profile")}
             open={openLesson}
             focusId={selected}
             query={recordQuery}
             search={recordSearch}
-            save={(x) =>
-              setData((prev) => ({
-                ...prev,
-                lessons: prev.lessons.map((y) => (y.id === x.id ? x : y)),
-              }))
-            }
           />
         )}
         {page === "Lessons" && teacher && (
           <>
             <div className="between">
               <h1>Lessons</h1>
-              {add()}
             </div>
             {filter}
             {history(
@@ -682,9 +630,6 @@ export default function App() {
                       { month: "long", day: "numeric", year: "numeric" },
                     )}
               </h1>
-              {teacher && (
-                <button onClick={() => show("Edit lesson")}>Edit lesson</button>
-              )}
             </div>
             <p>
               {transcript ? s?.name + " · " + fullDate(l) : l.title} ·{" "}
@@ -748,12 +693,6 @@ export default function App() {
                   )}
                   {(assigned.length > 0 || !content.extra.length) &&
                     checklist(assigned)}
-                  {teacher && (
-                    <button onClick={() => show("Add assignment")}>
-                      <Plus />
-                      Add assignment
-                    </button>
-                  )}
                 </details>
               )}
             </div>
@@ -866,63 +805,7 @@ export default function App() {
                   <input required maxLength={60} name="instrument" />
                 </label>
               </>
-            ) : modal === "Add assignment" ? (
-              <label>
-                Practice instructions
-                <textarea required maxLength={500} name="instruction" />
-              </label>
-            ) : (
-              <>
-                {!edit && (
-                  <>
-                    <label>
-                      Student
-                      <select name="student" defaultValue={sid}>
-                        {people.map((x) => (
-                          <option key={x.id} value={x.id}>
-                            {x.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Date
-                      <input
-                        type="date"
-                        name="date"
-                        required
-                        defaultValue={today()}
-                      />
-                    </label>
-                  </>
-                )}
-                <label>
-                  Lesson title
-                  <input
-                    name="title"
-                    required
-                    defaultValue={edit ? l.title : ""}
-                  />
-                </label>
-                <label>
-                  Summary
-                  <textarea
-                    name="summary"
-                    placeholder={
-                      "## Lesson overview\nShort paragraph…\n\n## Topic\n- Key point\n\n## Assignments\n- Practice task"
-                    }
-                    defaultValue={edit ? l.summary : ""}
-                  />
-                </label>
-                <label>
-                  Transcript
-                  <textarea
-                    name="transcript"
-                    defaultValue={edit ? l.transcript : ""}
-                  />
-                </label>
-              </>
-            )}
+            ) : null}
             {error && <p role="alert">{error}</p>}
             <button disabled={busy} className="primary">
               {busy
@@ -933,8 +816,6 @@ export default function App() {
                     ? "Send confirmation email"
                     : modal === "Sign in"
                       ? modal
-                      : modal === "New lesson"
-                        ? "Save draft"
                         : "Save"}
             </button>
             {(modal === "Sign in" || modal === "Activate account") && (

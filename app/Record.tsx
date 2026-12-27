@@ -333,7 +333,7 @@ export function Record({
             </label>
             <button
               disabled={!student}
-              className="primary"
+              className="primary startLesson"
               onClick={() => student && start(microphone(student))}
             >
               <Mic />

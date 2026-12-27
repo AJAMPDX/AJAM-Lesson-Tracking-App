@@ -1027,16 +1027,6 @@ main:has(.continuing) .notice {
   top: 57px;
   color: #818181;
 }
-.editEntry {
-  position: absolute;
-  top: 12px;
-  right: 20px;
-  font-size: 13px;
-  min-height: 44px;
-}
-.editEntry svg {
-  width: 15px;
-}
 .day:has(.dayOpen:hover) {
   background: #fafbf8;
 }
@@ -1059,10 +1049,6 @@ main:has(.continuing) .notice {
   .dayOpen > svg {
     right: 10px;
     top: 51px;
-  }
-  .editEntry {
-    top: 8px;
-    right: 15px;
   }
   .recordTools .search {
     gap: 5px;
@@ -1415,4 +1401,15 @@ h1.summaryTitle {
 }
 .recorder .stopLesson:hover {
   background: #91251f;
+}
+.primary.startLesson {
+  background: #c12630;
+  color: #fff;
+}
+.primary.startLesson:hover,
+.primary.startLesson:active {
+  background: #a21d27;
+}
+.primary.startLesson svg {
+  color: inherit;
 }
