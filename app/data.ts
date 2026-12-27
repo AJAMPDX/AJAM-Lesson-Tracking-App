@@ -4,6 +4,7 @@ export const db = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
 );
 export type Student = {
+  ensemble?: { number: number; members: string[] };
   canonicalName?: string;
   archived?: boolean;
   user_id?: string | null;
@@ -46,12 +47,16 @@ export async function loadStudio() {
   for (const r of [teacher, students, lessons, tasks])
     if (r.error) throw r.error;
   const visible: Lesson[] = (lessons.data || []).map(x => ({ ...x, title: x.summary_label || x.title, transcript: "" }));
+  const groups = new Map<string, Student["ensemble"]>();
   if (teacher.data?.length) {
-    const [notes, transcripts, titles] = await Promise.all([
+    const [notes, transcripts, titles, rosters] = await Promise.all([
       db.from("continuing_notes").select("lesson_id,heading,note"),
       db.rpc("instructor_transcripts"),
       db.rpc("ajam_transcript_titles"),
+      db.rpc("studio_ensembles"),
     ]);
+    if (rosters.error) throw rosters.error;
+    for (const row of rosters.data) groups.set(row.profile, row);
     if (titles.error) throw titles.error;
     const labels = new Map<string,string>(titles.data.map((x: {lesson_id:string;label:string}) => [x.lesson_id,x.label]));
     const originals = new Map(lessons.data!.map(x => [x.id,x.title]));
@@ -70,7 +75,7 @@ export async function loadStudio() {
   return {
     teacher: !!teacher.data?.length,
     data: {
-      students: students.data!.map(x => ({ ...x, canonicalName:x.name, name:x.display_name || x.name })).sort((a,b) => a.name.localeCompare(b.name)),
+      students: students.data!.map(x => ({ ...x, ensemble:groups.get(x.id), canonicalName:x.name, name:x.display_name || x.name })).sort((a,b) => a.name.localeCompare(b.name)),
       lessons: visible,
       tasks: tasks.data!,
     } as Studio,

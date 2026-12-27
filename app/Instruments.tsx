@@ -30,6 +30,8 @@ function unique(values: string[]) {
 
 export function readInstruments(form: FormData) {
   const [instrument, ...additional_instruments] = unique(form.getAll("instrument").map(String));
+  if ([instrument,...additional_instruments].some(x => x?.toLowerCase() === "ensemble"))
+    throw Error("Use the Ensembles tab to create a group.");
   if (!instrument) throw Error("Choose or type at least one instrument.");
   if (additional_instruments.join(",").length > 2000) throw Error("Please shorten the list of instruments.");
   return { instrument, additional_instruments };

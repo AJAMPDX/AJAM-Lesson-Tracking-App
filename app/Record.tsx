@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Check,
 } from "lucide-react";
+import { EnsembleEditor, Members, memberName } from "./Ensembles";
 import type { Student } from "./data";
 import {
   captureInfo,
@@ -36,16 +37,29 @@ export function Record({
   demo,
   busy,
   initial,
+  rememberGroup,
   back,
 }: {
   students: Student[];
   demo: boolean;
   busy: (b: boolean) => void;
-  initial: Start | null;
+  initial: Student | null;
+  rememberGroup: (s: Student) => void;
   back: (s: Student) => void;
 }) {
   const available = students.filter(x => !x.archived);
-  const [student, setStudent] = useState(initial?.student || available[0]);
+  const [student, setStudent] = useState<Student | undefined>(initial || undefined);
+  const [kind, chooseKind] = useState<"Student"|"Ensemble"|null>(null);
+  const [creating, setCreating] = useState(false);
+  const [attendance, setAttendance] = useState<string[]>([]);
+  const groups = available.filter(x => x.ensemble).sort((a,b) => a.ensemble!.number-b.ensemble!.number);
+  const individuals = available.filter(x => !x.ensemble);
+  function choose(profile?: Student) {
+    setStudent(profile);
+    setAttendance(profile?.ensemble?.members || []);
+    setCreating(false);
+    fail("");
+  }
   const [capture, setCapture] = useState<Capture>();
   const [phase, setPhase] = useState<
     | "idle"
@@ -83,7 +97,7 @@ export function Record({
     if (!booted.current) {
       booted.current = true;
       refresh();
-      if (initial) void start(initial);
+
     }
     const timer = demo
       ? undefined
@@ -185,6 +199,7 @@ export function Record({
         rec.mimeType || mimeType || "audio/webm",
         input.started,
       );
+      if (input.student.ensemble) s.ensemble_attendees = [...attendance];
       recorder.current = rec;
       setCapture(s);
       const chunks: Blob[] = [];
@@ -317,34 +332,54 @@ export function Record({
         {phase === "queued" ? <Check /> : <AudioLines />}
         {phase === "idle" ? (
           <>
-            {!available.length && <p>Add or restore a student to start a lesson.</p>}
-            <label>
-              Student
-              <select
-                value={student?.id || ""}
-                onChange={(e) =>
-                  setStudent(available.find((x) => x.id === e.target.value))
-                }
-              >
-                {available.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
+            <h2>Who is this lesson for?</h2>
+            <div className="switch recordKinds" role="group" aria-label="Lesson type">
+              {(["Student","Ensemble"] as const).map(type=>(
+                <button key={type} type="button" aria-pressed={kind===type}
+                  className={kind===type ? "active" : ""}
+                  onClick={()=>{
+                    if (kind===type) return;
+                    chooseKind(type);
+                    choose(initial && !!initial.ensemble===(type==="Ensemble") ? initial : undefined);
+                  }}>{type}</button>
+              ))}
+            </div>
+            {kind==="Student" && (individuals.length ? <label>Student
+              <select value={student?.id || ""} onChange={e=>choose(individuals.find(x=>x.id===e.target.value))}>
+                <option value="">Choose a student</option>
+                {individuals.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
-            </label>
-            <button
-              disabled={!student || student.archived}
+            </label> : <p>Add or restore a student to start a lesson.</p>)}
+            {kind==="Ensemble" && <div className="recordGroup">
+              {!creating && <>
+                <label>Ensemble
+                  <select value={student?.id || ""} onChange={e=>choose(groups.find(x=>x.id===e.target.value))}>
+                    <option value="">Choose an ensemble</option>
+                    {groups.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>
+                </label>
+                <button className="addGroup" onClick={()=>setCreating(true)}>+ New ensemble</button>
+                {student?.ensemble && <>
+                  <p>Who’s playing today? Changes apply only to this recording.</p>
+                  <Members key={student.id} people={students} group={student} ids={attendance} change={setAttendance}/>
+                  {!attendance.length && <small>Select the students present to continue.</small>}
+                </>}
+              </>}
+              {creating && <EnsembleEditor people={students} cancel={()=>setCreating(false)}
+                saved={group=>{rememberGroup(group);choose(group);}}/>}
+            </div>}
+            {kind && !creating && <button
+              disabled={!student || student.archived || (kind==="Ensemble" && !attendance.length)}
               className="primary startLesson"
               onClick={() => student && !student.archived && start(microphone(student))}
             >
-              <Mic />
-              Start lesson
-            </button>
+              <Mic /> Start lesson
+            </button>}
           </>
         ) : (
           <>
             <strong>{student?.name}</strong>
+            {!!capture?.ensemble_attendees?.length && <small>{capture.ensemble_attendees.map(id=>memberName(id,students)).join(", ")}</small>}
             {capture && <small>{capture.filename}</small>}
             {phase === "starting" ? (
               <p>Waiting for microphone…</p>
@@ -402,7 +437,8 @@ export function Record({
                 )}
                 <button
                   onClick={() => {
-                    if (student?.archived) setStudent(available[0]);
+                    chooseKind(null);
+                    choose();
                     setPhase("idle");
                     setCapture(undefined);
                     setUrl("");

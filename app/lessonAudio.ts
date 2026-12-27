@@ -8,6 +8,7 @@ export type Capture = {
   filename: string;
   mime: string;
   finished: boolean;
+  ensemble_attendees?: string[];
 };
 export function captureInfo(
   student: Student,
@@ -156,6 +157,7 @@ export async function queueAudio(
         id,
         student_id,
         student_name,
+        ensemble_attendees: s.ensemble_attendees,
         taught_on,
         started_at,
         filename,

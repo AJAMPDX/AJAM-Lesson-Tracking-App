@@ -29,7 +29,8 @@ import { Summary } from "./Summary";
 import { lessonContent } from "./summary";
 import { Assignments } from "./Assignments";
 import { Instruments, instrumentLabel, readInstruments } from "./Instruments";
-import { Record, microphone } from "./Record";
+import { Record } from "./Record";
+import { EnsembleEditor, rosterLabel } from "./Ensembles";
 
 const date = (s: string) =>
   new Date(s + "T12:00:00").toLocaleDateString("en-US", {
@@ -53,9 +54,12 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   const [data, setData] = useState<Studio>(preview || emptyStudio),
     [mode, setMode] = useState(preview ? "student" : "loading"),
     [page, setPage] = useState("Home");
-  const [startInput, setStartInput] = useState<ReturnType<
-    typeof microphone
-  > | null>(null);
+  const [startInput, setStartInput] = useState<Student | null>(null);
+  const rosterDialog = useRef<HTMLDialogElement>(null);
+  const [editor, editGroup] = useState<Student | "new" | null>(null);
+  useEffect(() => {
+    if (editor) rosterDialog.current?.showModal();
+  }, [editor]);
   const [sid, setSid] = useState(preview?.students[0].id || ""),
     [lid, setLid] = useState(""),
     [modal, setModal] = useState(""),
@@ -67,13 +71,14 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   const guest = mode === "loading" || mode === "signed-out";
   const sessionVersion = useRef(0);
   const transcript = teacher && showTranscript;
-  const [showArchived, setShowArchived] = useState(false);
+  const [tab, setTab] = useState<"Students"|"Ensembles"|"Archived">("Students");
   const people = data.students;
   const studentIndex = useMemo(() => new Map(people.map(x => [x.id, x])), [people]);
   const person = (id: string) => studentIndex.get(id);
-  const activeStudents = people.filter(x => !x.archived);
+  const activeStudents = people.filter(x => !x.archived && !x.ensemble);
+  const groups = people.filter(x=> !x.archived && x.ensemble).sort((a,b)=>a.ensemble!.number-b.ensemble!.number);
   const archivedStudents = people.filter(x => x.archived);
-  const rosterStudents = showArchived ? archivedStudents : activeStudents;
+  const rosterStudents = tab === "Archived" ? archivedStudents : tab === "Ensembles" ? groups : activeStudents;
   const lessons = useMemo(() => teacher ? data.lessons :
     data.lessons.filter(x => x.published && studentIndex.has(x.student_id)),
     [data.lessons, studentIndex, teacher]);
@@ -92,8 +97,9 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   const go = (p: string) => {
     previewRequest.current++;
     if (recording) return;
-    if (p === "Students" && page !== "Profile") setShowArchived(false);
+    if (p === "Students" && page !== "Profile") setTab("Students");
     if (p !== "Record") setStartInput(null);
+    editGroup(null);
     setPage(p);
     search("");
     setError("");
@@ -122,7 +128,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
     if (version !== sessionVersion.current) return;
     setOwner(allowed);
     setData(data);
-    setShowArchived(false);
+    setTab("Students");
     setMode(teacher ? "teacher" : "student");
     setSid(data.students[0]?.id || "");
     go("Home");
@@ -157,6 +163,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
     const { data: listener } = db.auth.onAuthStateChange(event => {
       if (event === "SIGNED_OUT") {
         previewRequest.current++;
+        editGroup(null);
         setOwner(false);
         setSnapshot(null);
         setData(emptyStudio);
@@ -197,10 +204,13 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
       ...prev,
       students: prev.students.map(x => x.id === student.id ? { ...x, archived } : x),
     }));
-    setShowArchived(archived);
+    setTab(archived ? "Archived" : student.ensemble ? "Ensembles" : "Students");
+  }
+  function rememberGroup(group: Student) {
+    setData(prev => ({...prev, students: [...prev.students.filter(x=>x.id!==group.id), group]}));
   }
   function profile(x: Student) {
-    setShowArchived(!!x.archived);
+    setTab(x.archived ? "Archived" : x.ensemble ? "Ensembles" : "Students");
     browse(null);
     select("");
     setSid(x.id);
@@ -339,12 +349,12 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
           </b>
           <span>
             {x.name}
-            <small>{instrumentLabel(x)}</small>
+            <small>{x.ensemble ? "#" + x.ensemble.number + " · " + rosterLabel(x, people) : instrumentLabel(x)}</small>
           </span>
           <ChevronRight />
         </button>
       ))}
-      {!arr.length && <p>No students found.</p>}
+      {!arr.length && <p>No matching profiles.</p>}
     </div>
   );
   const history = (arr: Lesson[]) => (
@@ -598,52 +608,47 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
         )}
         {page === "Students" && teacher && (
           <>
-            <div className="between">
-              <h1>Students</h1>
-              <button className="primary" onClick={() => show("Add student")}>
-                <Plus />
-                Add student
+            <div className="between rosterHeading">
+              <h1>{tab === "Ensembles" ? "Ensembles" : "Students"}</h1>
+              <button className="primary" onClick={() => tab === "Ensembles" ? editGroup("new") : show("Add student")}>
+                <Plus /> {tab === "Ensembles" ? "Add ensemble" : "Add student"}
               </button>
             </div>
-            <div className="switch rosterTabs" role="group" aria-label="Student status">
-              {[false, true].map(archived => (
-                <button
-                  key={String(archived)}
-                  aria-pressed={archived === showArchived}
-                  className={archived === showArchived ? "active" : ""}
-                  onClick={() => setShowArchived(archived)}
-                >
-                  {archived ? "Archived" : "Active"}
-                  <span>{archived ? archivedStudents.length : activeStudents.length}</span>
+            <div className="switch rosterTabs" role="group" aria-label="Studio roster">
+              {(["Students","Ensembles","Archived"] as const).map((label,i) => (
+                <button key={label} aria-pressed={label===tab} className={label===tab ? "active" : ""}
+                  onClick={()=>{setTab(label);search("");}}>
+                  {label}<span>{[activeStudents,groups,archivedStudents][i].length}</span>
                 </button>
               ))}
             </div>
             {filter}
-            {roster(rosterStudents.filter((x) => matches(x.name + " " + instrumentLabel(x))))}
+            {roster(rosterStudents.filter((x) => matches(x.name + " " + (x.ensemble ? rosterLabel(x,people) + " " + x.ensemble.number : instrumentLabel(x)))))}
           </>
         )}
         {page === "Profile" && s && (
           <>
             <button onClick={() => go("Students")}>
               <ArrowLeft />
-              Students
+              {tab}
             </button>
             <div className="profileHeading">
               <b className="avatar" aria-hidden="true">{s.name.split(/\s+/).map(part => part[0]).join("").slice(0,2)}</b>
               <h1>
                 {s.name}
-                <small>{instrumentLabel(s)}</small>
+                <small>{s.ensemble ? "#" + s.ensemble.number + " · " + rosterLabel(s, people) : instrumentLabel(s)}</small>
               </h1>
             {teacher && (
               <div className="archiveAction">
                 {rename("profile",s.id,s.name)}
                 {s.archived && <strong>Archived</strong>}
+                {s.ensemble ? <button disabled={busy || recording} onClick={() => editGroup(s)}><Users /> Edit members</button> :
                 <button disabled={busy || recording} onClick={() => show("Edit instruments")}>
                   <Pencil /> Edit instruments
-                </button>
+                </button>}
                 <button disabled={busy || recording} onClick={() => run(() => changeArchive(s))}>
                   {s.archived ? <ArchiveRestore /> : <Archive />}
-                  {s.archived ? "Restore student" : "Archive student"}
+                  {s.archived ? "Restore " : "Archive "}{s.ensemble ? "ensemble" : "student"}
                 </button>
               </div>
             )}
@@ -659,17 +664,15 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
                 className="primary startLesson"
                 disabled={busy || recording}
                 onClick={() => {
-                  const input = microphone(s);
-                  setStartInput(input);
+                  setStartInput(s);
                   go("Record");
-                  setRecording(true);
                 }}
               >
                 <Mic />
                 Start lesson
               </button>
             )}
-            {teacher &&
+            {teacher && !s.ensemble &&
               (s.user_id ? (
                 <small>Student account linked</small>
               ) : (
@@ -841,6 +844,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
             <Record
               busy={setRecording}
               initial={startInput}
+              rememberGroup={rememberGroup}
               students={people}
               back={profile}
               demo={false}
@@ -849,6 +853,10 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
         )}
       </main>
       </>}
+      {teacher && editor && <dialog className="groupModal" ref={rosterDialog} onCancel={()=>editGroup(null)} aria-label="Ensemble members">
+          <EnsembleEditor people={people} group={editor==="new" ? undefined : editor}
+            saved={group=>{rememberGroup(group);profile(group);}} cancel={()=>editGroup(null)}/>
+      </dialog>}
       {(guest || modal) && (
         <div className={guest ? "welcome" : "overlay"}>
           {guest && <div className="welcomeBrand">
