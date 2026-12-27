@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -55,22 +55,28 @@ export default function App() {
     [recording, setRecording] = useState(false);
   const demo = mode.startsWith("demo"),
     teacher = mode === "demo" || mode === "teacher";
-  const people =
-    demo && !teacher
-      ? data.students.filter((s) => s.id === sid)
-      : data.students;
   const [showArchived, setShowArchived] = useState(false);
+  const people = useMemo(() =>
+    demo && !teacher ? data.students.filter(x => x.id === sid) : data.students,
+    [data.students, demo, teacher, sid]);
+  const studentIndex = useMemo(() => new Map(people.map(x => [x.id, x])), [people]);
+  const person = (id: string) => studentIndex.get(id);
   const activeStudents = people.filter(x => !x.archived);
   const archivedStudents = people.filter(x => x.archived);
   const rosterStudents = showArchived ? archivedStudents : activeStudents;
-  const lessons = data.lessons.filter(
-    (l) =>
-      teacher || (l.published && people.some((s) => s.id === l.student_id)),
-  );
-  const tasks = data.tasks.filter((t) =>
-    lessons.some((l) => l.id === t.lesson_id),
-  );
-  const person = (id: string) => people.find((s) => s.id === id)!;
+  const lessons = useMemo(() => teacher ? data.lessons :
+    data.lessons.filter(x => x.published && studentIndex.has(x.student_id)),
+    [data.lessons, studentIndex, teacher]);
+  const tasks = useMemo(() => {
+    const ids = new Set(lessons.map(x => x.id));
+    return data.tasks.filter(t => ids.has(t.lesson_id));
+  }, [lessons, data.tasks]);
+  const query = useDeferredValue(q.trim().toLowerCase());
+  const lessonResults = useMemo(() => {
+    if (page !== "Lessons" || !teacher || !query) return lessons;
+    return lessons.filter(x => [x.title, studentIndex.get(x.student_id)?.name, x.summary, x.transcript]
+      .some(value => value?.toLowerCase().includes(query)));
+  }, [lessons, page, query, studentIndex, teacher]);
   const s = person(sid) || people[0],
     l = lessons.find((x) => x.id === lid) || lessons[0];
   const go = (p: string) => {
@@ -307,6 +313,8 @@ export default function App() {
     <label className="search">
       <Search />
       <input
+        type="search"
+        aria-label={"Search " + page.toLowerCase()}
         placeholder={"Search " + page.toLowerCase()}
         value={q}
         onChange={(e) => search(e.target.value)}
@@ -316,7 +324,9 @@ export default function App() {
   const matches = (value: string) =>
     value.toLowerCase().includes(q.toLowerCase());
   const assigned = tasks.filter((t) => t.lesson_id === l?.id);
-  const content = lessonContent(l?.summary || "", assigned);
+  const content = lessonContent(page === "Lesson" ? l?.summary || "" : "", assigned);
+  const currentTab = page === "Lesson" ? "Lessons" :
+    page === "Profile" || page === "Continuing lesson record" ? "Students" : page;
   return (
     <>
       <header>
@@ -334,7 +344,7 @@ export default function App() {
               Academy of Music
             </span>
           </button>
-          <nav>
+          <nav aria-label="Main">
             {nav.map((n) => {
               const Icon = {
                 Home: House,
@@ -346,15 +356,8 @@ export default function App() {
                 <button
                   key={n}
                   disabled={recording}
-                  className={
-                    n === page ||
-                    (page === "Lesson" && n === "Lessons") ||
-                    ((page === "Profile" ||
-                      page === "Continuing lesson record") &&
-                      n === "Students")
-                      ? "active"
-                      : ""
-                  }
+                  className={currentTab === n ? "active" : ""}
+                  aria-current={currentTab === n ? "page" : undefined}
                   onClick={() => {
                     if (!teacher && n === "Lessons") {
                       browse(null);
@@ -402,7 +405,7 @@ export default function App() {
           </button>
         </div>
       </header>
-      <main className="wrap">
+      <main key={page} className="wrap" data-page={page}>
         {demo && (
           <div className="notice">
             Demo · Sample data resets on refresh{" "}
@@ -424,6 +427,7 @@ export default function App() {
               </h1>
             </div>
             <section>
+              <div className="grooves" aria-hidden="true" />
               <div className="copy">
                 <label>
                   {lessons[0]
@@ -553,12 +557,12 @@ export default function App() {
               <ArrowLeft />
               Students
             </button>
-            <div className="between">
+            <div className="profileHeading">
+              <b className="avatar" aria-hidden="true">{s.name.split(/\s+/).map(part => part[0]).join("").slice(0,2)}</b>
               <h1>
                 {s.name}
                 <small>{s.instrument}</small>
               </h1>
-            </div>
             {teacher && (
               <div className="archiveAction">
                 {s.archived && <strong>Archived</strong>}
@@ -568,6 +572,7 @@ export default function App() {
                 </button>
               </div>
             )}
+            </div>
             {teacher && !s.archived && (
               <button
                 className="primary startLesson"
@@ -646,18 +651,7 @@ export default function App() {
               <h1>Lessons</h1>
             </div>
             {filter}
-            {history(
-              lessons.filter((x) =>
-                matches(
-                  [
-                    x.title,
-                    x.summary,
-                    x.transcript,
-                    person(x.student_id)?.name,
-                  ].join(" "),
-                ),
-              ),
-            )}
+            {history(lessonResults)}
           </>
         )}
         {page === "Lesson" && l && (
@@ -700,7 +694,7 @@ export default function App() {
                 Transcript
               </button>
             </div>
-            <div className="card pad lessonText">
+            <div key={transcript ? "transcript" : "summary"} className="card pad lessonText">
               {transcript && (
                 <LessonDocument
                   key={l.id}

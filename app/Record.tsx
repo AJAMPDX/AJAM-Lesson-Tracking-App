@@ -313,7 +313,7 @@ export function Record({
           {student.name}
         </button>
       )}
-      <div className="card pad recorder">
+      <div className="card pad recorder" data-phase={phase}>
         {phase === "queued" ? <Check /> : <AudioLines />}
         {phase === "idle" ? (
           <>

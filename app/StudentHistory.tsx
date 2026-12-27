@@ -55,6 +55,14 @@ export function StudentHistory({
   const transcript = folder === folders[0],
     record = folder === folders[2];
   const entries = record ? chronological : lessons;
+  const byLesson = new Map<string, Task[]>();
+  if (folder === folders[1]) {
+    for (const task of tasks) {
+      const list = byLesson.get(task.lesson_id) || [];
+      list.push(task);
+      byLesson.set(task.lesson_id, list);
+    }
+  }
   return (
     <>
       <div className="timeline card">
@@ -124,7 +132,7 @@ export function StudentHistory({
                   <ChevronLeft />
                 </button>
               )}
-              <div aria-live="polite">
+              <div aria-live="polite" key={active.id}>
                 <small>
                   {fullDate(active)}
                   {!active.published ? " · Draft" : ""}
@@ -201,7 +209,7 @@ export function StudentHistory({
                         lesson={x}
                         student={student}
                         transcript={false}
-                        tasks={tasks.filter(t => t.lesson_id === x.id)}
+                        tasks={byLesson.get(x.id) || []}
                         trigger={(preview, state) => (
                           <button className="row" onClick={preview} disabled={state === "Preparing…"}>
                             <span>
