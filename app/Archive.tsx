@@ -2,11 +2,11 @@ import { useState, useEffect } from "react";
 import {
   Folder,
   FileText,
-  Download,
   ArrowLeft,
   FileAudio,
   ChevronRight,
 } from "lucide-react";
+import FileViewer, { previewLabel } from "./FileViewer";
 import PdfViewer from "./PdfViewer";
 import { db } from "./data";
 
@@ -52,7 +52,6 @@ export function Archive({ student }: { student: string | null }) {
   const [rows, setRows] = useState<Entry[]>([]),
     [dir, change] = useState<string | null>(null);
   const [zip, attach] = useState<File | null>(null),
-    [waiting, setWaiting] = useState(false),
     [error, fail] = useState("");
   useEffect(() => {
     let live = true;
@@ -89,52 +88,30 @@ export function Archive({ student }: { student: string | null }) {
     change(path);
     fail("");
   }
-  async function download(x: Entry) {
-    if (x.kind === "folder") {
-      enter(x.path);
-      return;
-    }
-    fail("");
-    setWaiting(true);
-    try {
-      let blob: Blob;
-      if (x.object_name) {
-        const result = await db.storage
-          .from("lesson-archive")
-          .download(x.object_name);
-        if (result.error || !result.data || result.data.size !== x.size)
-          throw Error();
-        blob = result.data;
-      } else if (zip) blob = await readAudio(zip, x);
-      else throw Error();
-      const link = document.createElement("a");
-      link.download = basename(x);
-      link.href = URL.createObjectURL(blob);
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    } catch {
-      fail(
-        x.kind === "media"
-          ? "Choose the original Archive.zip from Dropbox and try again."
-          : "Download failed. Check your connection and try again.",
-      );
-    } finally {
-      setWaiting(false);
-    }
-  }
   if (!rows.length) return error ? <p role="alert">{error}</p> : null;
   return (
     <div className="archive">
-      {preview?.object_name && (
-        <PdfViewer
-          objectName={preview.object_name}
-          name={basename(preview)}
-          size={preview.size}
-          close={() => setPreview(null)}
-        />
-      )}
+      {preview &&
+        (isPdf(preview) ? (
+          <PdfViewer
+            objectName={preview.object_name!}
+            name={basename(preview)}
+            size={preview.size}
+            close={() => setPreview(null)}
+          />
+        ) : (
+          <FileViewer
+            name={basename(preview)}
+            source={preview.object_name}
+            size={preview.size}
+            close={() => setPreview(null)}
+            localAudio={
+              preview.kind === "media" && zip
+                ? () => readAudio(zip, preview)
+                : undefined
+            }
+          />
+        ))}
       {dir === null ? (
         <button className="card row" onClick={() => enter(root)}>
           <Folder />
@@ -178,21 +155,21 @@ export function Archive({ student }: { student: string | null }) {
               <button
                 className="row"
                 key={x.id}
-                disabled={waiting || (x.kind === "media" && !zip)}
-                onClick={() => (isPdf(x) ? setPreview(x) : download(x))}
+                disabled={x.kind === "media" && !zip}
+                onClick={() =>
+                  x.kind === "folder" ? enter(x.path) : setPreview(x)
+                }
               >
                 {x.kind === "folder" ? (
                   <Folder />
                 ) : x.kind === "media" ? (
                   <FileAudio />
-                ) : isPdf(x) ? (
-                  <FileText />
                 ) : (
-                  <Download />
+                  <FileText />
                 )}
                 <span>
                   {basename(x)}
-                  {isPdf(x) && <small>View PDF</small>}
+                  {x.kind === "file" && <small>{previewLabel(x.path)}</small>}
                   {x.kind === "media" && <small>From Archive.zip</small>}
                 </span>
                 {x.kind === "folder" && <ChevronRight />}

@@ -1184,3 +1184,92 @@ main:has(.continuing) .notice {
     margin-left: 0;
   }
 }
+.wordPaper {
+  background: #fff;
+  color: #222;
+  max-width: 840px;
+  margin: 0 auto;
+  padding: clamp(18px, 5vw, 58px);
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  overflow-x: auto;
+}
+.wordPaper p {
+  white-space: normal;
+  text-align: left;
+  color: inherit;
+  padding: 0;
+  margin: 0 0 0.85em;
+}
+.wordPaper h1,
+.wordPaper h2,
+.wordPaper h3 {
+  font-family: inherit;
+  font-weight: 700;
+  line-height: 1.3;
+  text-transform: none;
+  margin: 1.1em 0 0.6em;
+}
+.wordPaper h1 {
+  font-size: 1.45em;
+}
+.wordPaper h2 {
+  font-size: 1.25em;
+}
+.wordPaper h3 {
+  font-size: 1.1em;
+}
+.wordPaper > :first-child {
+  margin-top: 0;
+}
+.wordPaper img {
+  max-width: 100%;
+  height: auto;
+}
+.wordPaper table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1em 0;
+}
+.wordPaper td,
+.wordPaper th {
+  border: 1px solid #ccc;
+  padding: 0.4em;
+  vertical-align: top;
+}
+.wordPaper td p,
+.wordPaper th p {
+  margin: 0;
+}
+.wordPaper ol,
+.wordPaper ul {
+  padding-left: 1.5em;
+}
+.scan {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+.zipItem {
+  color: #fff;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border-bottom: 1px solid #666;
+}
+.clip {
+  display: block;
+  width: min(100%, 460px);
+  margin: 20px auto;
+}
+.wordPaper img {
+  cursor: zoom-in;
+}
+.wordPaper img.enlarged {
+  max-width: none;
+  width: 230%;
+  cursor: zoom-out;
+}
+.wordPaper p:has(img) {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
