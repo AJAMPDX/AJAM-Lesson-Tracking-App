@@ -20,6 +20,7 @@ import {
 import { db, sample, loadStudio, Studio, Lesson, Student, Task } from "./data";
 import { StudentHistory, FolderName, fullDate } from "./StudentHistory";
 import { Continuing } from "./Continuing";
+import { LessonDocument } from "./LessonDocument";
 import { Summary } from "./Summary";
 import { lessonContent } from "./summary";
 import { Assignments } from "./Assignments";
@@ -139,6 +140,22 @@ export default function App() {
       });
       if (r.error) throw r.error;
       await sync();
+      return;
+    }
+    if (modal === "Link student account" && teacher && !demo && s) {
+      if (val("email").toLowerCase() !== val("confirm").toLowerCase())
+        throw Error("Email addresses must match.");
+      const r = await db.rpc("connect_ajam_student", {
+        profile: s.id,
+        verified_email: val("email"),
+      });
+      if (r.error || !r.data)
+        throw Error(
+          "Could not link this address. Check that the student activated their account, verified the email and is not already linked.",
+        );
+      const studio = await loadStudio();
+      setData(studio.data);
+      show("");
       return;
     }
     const insert = async (table: string, row: object) => {
@@ -544,6 +561,15 @@ export default function App() {
               </h1>
               {add()}
             </div>
+            {teacher &&
+              !demo &&
+              (s.user_id ? (
+                <small>Student account linked</small>
+              ) : (
+                <button onClick={() => show("Link student account")}>
+                  Link student account <ChevronRight />
+                </button>
+              ))}
           </>
         )}
         {((page === "Profile" && s) || (page === "Lessons" && !teacher)) && (
@@ -661,6 +687,13 @@ export default function App() {
                 Transcript
               </button>
             </div>
+            <LessonDocument
+              key={l.id + String(transcript)}
+              lesson={l}
+              student={s?.name || ""}
+              transcript={transcript}
+              tasks={assigned}
+            />
             <div className="card pad lessonText">
               {transcript ? (
                 <p>{l.transcript || "No transcript added yet."}</p>
@@ -766,6 +799,22 @@ export default function App() {
                   {modal === "Activate account" && (
                     <small>At least 12 characters</small>
                   )}
+                </label>
+              </>
+            ) : modal === "Link student account" ? (
+              <>
+                <p>
+                  Ask {s?.name} to activate an AJAM account and confirm their
+                  email first. Saving here gives that account access to every
+                  shared lesson for {s?.name}.
+                </p>
+                <label>
+                  Verified student email
+                  <input type="email" required name="email" />
+                </label>
+                <label>
+                  Confirm student email
+                  <input type="email" required name="confirm" />
                 </label>
               </>
             ) : modal === "Add student" ? (
