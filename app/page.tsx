@@ -3,6 +3,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
+  Pencil,
   House,
   Users,
   Mic,
@@ -26,6 +27,7 @@ import { LessonDocument } from "./LessonDocument";
 import { Summary } from "./Summary";
 import { lessonContent } from "./summary";
 import { Assignments } from "./Assignments";
+import { Instruments, instrumentLabel, readInstruments } from "./Instruments";
 import { Record, microphone } from "./Record";
 
 const date = (s: string) =>
@@ -199,10 +201,24 @@ export default function App() {
       if (r.error) throw r.error;
       return r.data;
     };
+    if (modal === "Edit instruments" && teacher && s) {
+      const fields = readInstruments(f);
+      if (!demo) {
+        const result = await db.from("students").update(fields)
+          .eq("id", s.id).select("id").single();
+        if (result.error) throw result.error;
+      }
+      setData(prev => ({
+        ...prev,
+        students: prev.students.map(x => x.id === s.id ? { ...x, ...fields } : x),
+      }));
+      show("");
+      return;
+    }
     if (modal === "Add student") {
       const student = await insert("students", {
         name: val("name"),
-        instrument: val("instrument"),
+        ...readInstruments(f),
       });
       setData({ ...data, students: [student, ...data.students] });
       profile(student);
@@ -256,7 +272,7 @@ export default function App() {
           </b>
           <span>
             {x.name}
-            <small>{x.instrument}</small>
+            <small>{instrumentLabel(x)}</small>
           </span>
           <ChevronRight />
         </button>
@@ -548,7 +564,7 @@ export default function App() {
               ))}
             </div>
             {filter}
-            {roster(rosterStudents.filter((x) => matches(x.name + " " + x.instrument)))}
+            {roster(rosterStudents.filter((x) => matches(x.name + " " + instrumentLabel(x))))}
           </>
         )}
         {page === "Profile" && s && (
@@ -561,11 +577,14 @@ export default function App() {
               <b className="avatar" aria-hidden="true">{s.name.split(/\s+/).map(part => part[0]).join("").slice(0,2)}</b>
               <h1>
                 {s.name}
-                <small>{s.instrument}</small>
+                <small>{instrumentLabel(s)}</small>
               </h1>
             {teacher && (
               <div className="archiveAction">
                 {s.archived && <strong>Archived</strong>}
+                <button disabled={busy || recording} onClick={() => show("Edit instruments")}>
+                  <Pencil /> Edit instruments
+                </button>
                 <button disabled={busy || recording} onClick={() => run(() => changeArchive(s))}>
                   {s.archived ? <ArchiveRestore /> : <Archive />}
                   {s.archived ? "Restore student" : "Archive student"}
@@ -843,10 +862,12 @@ export default function App() {
                   Full name
                   <input required maxLength={100} name="name" />
                 </label>
-                <label>
-                  Instrument
-                  <input required maxLength={60} name="instrument" />
-                </label>
+                <Instruments />
+              </>
+            ) : modal === "Edit instruments" && s ? (
+              <>
+                <p className="instrumentStudent">{s.name}</p>
+                <Instruments student={s} />
               </>
             ) : null}
             {error && <p role="alert">{error}</p>}

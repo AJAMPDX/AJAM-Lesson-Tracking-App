@@ -9,6 +9,7 @@ export type Student = {
   id: string;
   name: string;
   instrument: string;
+  additional_instruments?: string[];
 };
 export type Lesson = {
   brief?: { heading: string; note: string };
@@ -130,7 +131,7 @@ export const sample: Studio = {
 export async function loadStudio() {
   const [teacher, students, lessons, tasks] = await Promise.all([
     db.from("teachers").select("id"),
-    db.from("students").select("id,name,instrument,user_id,archived").order("name"),
+    db.from("students").select("id,name,instrument,additional_instruments,user_id,archived").order("name"),
     db
       .from("lessons")
       .select("*")

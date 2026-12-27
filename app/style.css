@@ -1637,3 +1637,32 @@ header .switch { display:grid; grid-template-columns:1fr 1fr; }
 @media (prefers-reduced-motion:reduce) {
   button:active { transform:none; }
 }
+
+.archiveAction { flex-wrap: wrap; gap: 4px 16px; }
+.archiveAction button:first-of-type { color: var(--green); }
+.instrumentStudent { margin: 0 0 14px; font-weight: 600; }
+.instruments { border: 0; min-width: 0; padding: 0; margin: 16px 0 20px; }
+.instruments legend { font-size: 14px; font-weight: 700; padding: 0; }
+.instrumentChoices { display: flex; gap: 7px; flex-wrap: wrap; margin: 14px 0; }
+.instrumentChoices span { max-width: 100%; }
+.instrumentChoices button {
+  border-radius: 24px;
+  background: #f4f6f1;
+  color: #394232;
+  border: 1px solid var(--line);
+  padding: 9px 13px;
+  min-height: 40px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.instrumentChoices span button { background: #e6f5cf; border-color: #97c854; color: #284613; }
+.instrumentChoices svg { width: 15px; height: 15px; }
+.customInstrument { display: flex; gap: 8px; }
+.customInstrument input { margin: 0; }
+.customInstrument button { padding: 0 13px; background: #eff4e8; border-radius: 13px; }
+@media (max-width: 700px) {
+  .archiveAction { width: 100%; justify-content: space-between; }
+  .archiveAction button { margin-left: 0; }
+  .archiveAction strong { width: 100%; font-size: 13px; }
+  .instrumentChoices button { font-size: 13px; padding: 8px 11px; }
+}
