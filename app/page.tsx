@@ -16,12 +16,11 @@ import {
   ArrowRight,
   Check,
   Search,
-  LogIn,
   LogOut,
   X,
   Music2,
 } from "lucide-react";
-import { db, sample, loadStudio, Studio, Lesson, Student, Task } from "./data";
+import { db, emptyStudio, loadStudio, Studio, Lesson, Student, Task } from "./data";
 import { StudentHistory, FolderName, fullDate } from "./StudentHistory";
 import { Continuing } from "./Continuing";
 import { LessonDocument } from "./LessonDocument";
@@ -50,26 +49,25 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   const [selected, select] = useState("");
   const [showTranscript, readTranscript] = useState(false);
   const [origin, setOrigin] = useState("Lessons");
-  const [data, setData] = useState<Studio>(preview || sample),
-    [mode, setMode] = useState(preview ? "student" : "demo"),
+  const [data, setData] = useState<Studio>(preview || emptyStudio),
+    [mode, setMode] = useState(preview ? "student" : "loading"),
     [page, setPage] = useState("Home");
   const [startInput, setStartInput] = useState<ReturnType<
     typeof microphone
   > | null>(null);
-  const [sid, setSid] = useState(preview?.students[0].id || "1"),
-    [lid, setLid] = useState("a"),
+  const [sid, setSid] = useState(preview?.students[0].id || ""),
+    [lid, setLid] = useState(""),
     [modal, setModal] = useState(""),
     [q, search] = useState("");
   const [error, setError] = useState(""),
     [busy, lock] = useState(false),
     [recording, setRecording] = useState(false);
-  const demo = mode.startsWith("demo"),
-    teacher = mode === "demo" || mode === "teacher";
+  const teacher = mode === "teacher";
+  const guest = mode === "loading" || mode === "signed-out";
+  const sessionVersion = useRef(0);
   const transcript = teacher && showTranscript;
   const [showArchived, setShowArchived] = useState(false);
-  const people = useMemo(() =>
-    demo && !teacher ? data.students.filter(x => x.id === sid) : data.students,
-    [data.students, demo, teacher, sid]);
+  const people = data.students;
   const studentIndex = useMemo(() => new Map(people.map(x => [x.id, x])), [people]);
   const person = (id: string) => studentIndex.get(id);
   const activeStudents = people.filter(x => !x.archived);
@@ -117,8 +115,10 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
     }
   }
   async function sync() {
+    const version = ++sessionVersion.current;
     const { data, teacher } = await loadStudio();
     const allowed = teacher && (await db.rpc("can_preview_student")).data === true;
+    if (version !== sessionVersion.current) return;
     setOwner(allowed);
     setData(data);
     setShowArchived(false);
@@ -139,20 +139,34 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   useEffect(() => {
     if (preview) return;
     void run(async () => {
-      if ((await db.auth.getSession()).data.session) await sync();
+      try {
+        const { data, error } = await db.auth.getSession();
+        if (error) throw error;
+        if (data.session) await sync();
+      } finally {
+        setMode(current => current === "loading" ? "signed-out" : current);
+      }
     });
     const { data: listener } = db.auth.onAuthStateChange(event => {
       if (event === "SIGNED_OUT") {
         previewRequest.current++;
         setOwner(false);
         setSnapshot(null);
-        setData(sample);
-        setMode("demo");
+        setData(emptyStudio);
+        sessionVersion.current++;
+        setMode("signed-out");
+        setRecording(false);
+        setStartInput(null);
+        setError("");
+        search("");
+        recordSearch("");
+        setSid("");
+        setLid("");
         setPage("Home");
         setModal("");
       }
     });
-    return () => listener.subscription.unsubscribe();
+    return () => { sessionVersion.current++; listener.subscription.unsubscribe(); };
   }, [preview]);
   function openLesson(x: Lesson, showText = false) {
     setOrigin(page === "Lesson" ? origin : page);
@@ -167,7 +181,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
     if (archived && !window.confirm(
       "Archive " + student.name + "? Their lessons, assignments and existing access will stay intact. You can restore them anytime."
     )) return;
-    if (!demo) {
+    {
       const result = await db.from("students").update({ archived })
         .eq("id", student.id).select("id").single();
       if (result.error) throw result.error;
@@ -205,7 +219,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
       show("Sign in");
       return;
     }
-    if (modal === "Sign in") {
+    if (!modal || modal === "Sign in" || guest) {
       const r = await db.auth.signInWithPassword({
         email: val("email"),
         password: String(f.get("password")),
@@ -214,7 +228,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
       await sync();
       return;
     }
-    if (modal === "Link student account" && teacher && !demo && s) {
+    if (modal === "Link student account" && teacher && s) {
       if (val("email").toLowerCase() !== val("confirm").toLowerCase())
         throw Error("Email addresses must match.");
       const r = await db.rpc("connect_ajam_student", {
@@ -231,14 +245,13 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
       return;
     }
     const insert = async (table: string, row: object) => {
-      if (demo) return { ...row, id: crypto.randomUUID() };
       const r = await db.from(table).insert(row).select().single();
       if (r.error) throw r.error;
       return r.data;
     };
     if (modal === "Edit instruments" && teacher && s) {
       const fields = readInstruments(f);
-      if (!demo) {
+      {
         const result = await db.from("students").update(fields)
           .eq("id", s.id).select("id").single();
         if (result.error) throw result.error;
@@ -260,7 +273,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
     }
   }
   async function updateLesson(fields: Pick<Lesson, "published">) {
-    if (!demo) {
+    {
       const r = await db
         .from("lessons")
         .update(fields)
@@ -277,7 +290,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   function toggle(t: Task) {
     if (preview) return;
     void run(async () => {
-      if (!demo) {
+      {
         const r = await db
           .from("assignments")
           .update({ done: !t.done })
@@ -389,6 +402,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   }
   return (
     <>
+      {!guest && <>
       {preview && (
         <aside className="previewBar">
           <div className="wrap">
@@ -441,48 +455,18 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
               );
             })}
           </nav>
-          {demo && (
-            <div className="switch">
-              {["Teacher", "Student"].map((n, i) => (
-                <button
-                  key={n}
-                  disabled={recording || !s}
-                  className={teacher === !i ? "active" : ""}
-                  onClick={() => {
-                    setMode(i ? "demo-student" : "demo");
-                    go("Home");
-                  }}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          )}
           {!preview && <button
             disabled={busy || recording}
-            aria-label={demo ? "Sign in" : "Sign out"}
-            onClick={() =>
-              demo
-                ? show("Sign in")
-                : run(async () => {
-                    await db.auth.signOut();
-                    location.reload();
-                  })
-            }
-          >
-            {demo ? <LogIn /> : <LogOut />}
-          </button>}
+            aria-label="Sign out"
+            onClick={() => run(async () => {
+              const { error } = await db.auth.signOut();
+              if (error) throw error;
+              location.reload();
+            })}
+          ><LogOut /></button>}
         </div>
       </header>
       <main key={page} className="wrap" data-page={page}>
-        {demo && (
-          <div className="notice">
-            Demo · Sample data resets on refresh{" "}
-            <button disabled={recording} onClick={() => show("Sign in")}>
-              Sign in
-            </button>
-          </div>
-        )}
         {error && !modal && <p role="alert">{error}</p>}
         {page === "Home" && (
           <>
@@ -667,7 +651,6 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
               </button>
             )}
             {teacher &&
-              !demo &&
               (s.user_id ? (
                 <small>Student account linked</small>
               ) : (
@@ -706,7 +689,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
                   student={s}
                   lessons={lessons}
                   tasks={tasks}
-                  originals={teacher && !demo}
+                  originals={teacher}
                   open={openLesson}
                 />
               )}
@@ -839,16 +822,21 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
               initial={startInput}
               students={people}
               back={profile}
-              demo={demo}
+              demo={false}
             />
           </>
         )}
       </main>
-      {modal && (
-        <div className="overlay">
-          <form
-            role="dialog"
-            aria-label={modal}
+      </>}
+      {(guest || modal) && (
+        <div className={guest ? "welcome" : "overlay"}>
+          {guest && <div className="welcomeBrand">
+            <img src="/ajam.png" alt="AJAM" width="116" height="116" />
+            <h1>Alan Jones<br />Academy of Music</h1>
+          </div>}
+          {mode === "loading" ? <p role="status">Opening AJAM…</p> : <form
+            role={guest ? undefined : "dialog"}
+            aria-label={modal || "Sign in"}
             onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
@@ -856,31 +844,31 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
             }}
           >
             <div className="between">
-              <h2>{modal}</h2>
-              <button
+              <h2>{modal || "Sign in"}</h2>
+              {!guest && <button
                 type="button"
                 disabled={busy}
                 aria-label="Close"
                 onClick={() => show("")}
               >
                 <X />
-              </button>
+              </button>}
             </div>
             {modal === "Check your email" ? (
               <p>
                 Confirm your email using the link from Supabase, then return to
                 AJAM and sign in with the password you just chose.
               </p>
-            ) : modal === "Sign in" || modal === "Activate account" ? (
+            ) : !modal || modal === "Sign in" || modal === "Activate account" ? (
               <>
                 <p>
-                  {modal === "Sign in"
-                    ? "Sign in to open your private studio."
+                  {!modal || modal === "Sign in"
+                    ? "Access your lessons and assignments."
                     : "Use your invited email and choose a password. Your lessons become available after email verification."}
                 </p>
                 <label>
                   Email
-                  <input required type="email" name="email" />
+                  <input required type="email" name="email" autoComplete="username" />
                 </label>
                 <label>
                   Password
@@ -938,24 +926,24 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
                   ? "Return to sign in"
                   : modal === "Activate account"
                     ? "Send confirmation email"
-                    : modal === "Sign in"
-                      ? modal
+                    : !modal || modal === "Sign in"
+                      ? "Sign in"
                         : "Save"}
             </button>
-            {(modal === "Sign in" || modal === "Activate account") && (
+            {(!modal || modal === "Sign in" || modal === "Activate account") && (
               <button
                 type="button"
                 disabled={busy}
                 onClick={() =>
-                  show(modal === "Sign in" ? "Activate account" : "Sign in")
+                  show(!modal || modal === "Sign in" ? "Activate account" : "Sign in")
                 }
               >
-                {modal === "Sign in"
+                {!modal || modal === "Sign in"
                   ? "First time? Activate account"
                   : "Back to sign in"}
               </button>
             )}
-          </form>
+          </form> }
         </div>
       )}
     </>

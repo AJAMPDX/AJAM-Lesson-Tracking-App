@@ -1717,3 +1717,33 @@ header .switch { display:grid; grid-template-columns:1fr 1fr; }
     align-items: center;
   }
 }
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: calc(32px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom));
+  gap: 28px;
+}
+.welcomeBrand { text-align: center; }
+.welcomeBrand img { display:block; margin:0 auto 16px; }
+.welcomeBrand h1 {
+  margin:0;
+  font: 700 clamp(16px,4vw,20px)/1.35 termina, Arial, sans-serif;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+}
+.welcome form {
+  width:min(100%,410px);
+  max-height:none;
+  border-radius:22px;
+  padding:clamp(20px,5vw,32px);
+  border:1px solid var(--line);
+}
+.welcome form p { margin:8px 0 20px; line-height:1.5; }
+.welcome form button { width:100%; min-height:44px; }
+.welcome form input { font-size:16px; }
+.welcome form [role=alert] { color:#a82029; }
