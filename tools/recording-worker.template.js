@@ -31,7 +31,8 @@ export async function POST(req) {
         status,
         audio_duration,
         segments: utterances?.map(({ speaker, start, end, text }) => ({
-          speaker,
+          speaker: speaker || "Unknown",
+          role: ["Instructor", "Student"].includes(speaker) ? speaker : null,
           start,
           end,
           text,
@@ -68,6 +69,27 @@ export async function POST(req) {
         audio_url: upload_url,
         speech_models: ["universal-2"],
         speaker_labels: true,
+        speech_understanding: {
+          request: {
+            speaker_identification: {
+              speaker_type: "role",
+              speakers: [
+                {
+                  role: "Instructor",
+                  description: "Teaches the music lesson, demonstrates ideas, gives feedback and assigns practice.",
+                },
+                {
+                  role: "Student",
+                  description: "Takes the lesson, describes practice, tries exercises and responds to coaching.",
+                },
+                {
+                  role: "Other",
+                  description: "Visitor, background conversation, recorded media or any speaker whose role is unclear.",
+                },
+              ],
+            },
+          },
+        },
         language_code: "en",
         disfluencies: true,
       }),
