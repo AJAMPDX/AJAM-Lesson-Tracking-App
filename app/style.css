@@ -1666,3 +1666,42 @@ header .switch { display:grid; grid-template-columns:1fr 1fr; }
   .archiveAction strong { width: 100%; font-size: 13px; }
   .instrumentChoices button { font-size: 13px; padding: 8px 11px; }
 }
+.previewStudent {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 14px;
+  background: #e8f2da;
+  border: 1px solid #ccdfb3;
+  color: #354f1b;
+  font-size: 15px;
+  margin: 4px 0;
+}
+.previewStudent:hover { background: #daedbf; }
+.previewBar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: #1c241d;
+  color: #fff;
+  padding: calc(8px + env(safe-area-inset-top)) 0 8px;
+}
+.previewBar + header { padding-top: 0; }
+.previewBar .wrap { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.previewBar svg, .previewBar small { color: #bde981; }
+.previewBar small { margin: 0; font-size: 12px; }
+.previewBar span { overflow-wrap: anywhere; }
+.previewBar button {
+  margin-left: auto;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #afe366;
+  color: #192610;
+  flex: none;
+  min-height: 44px;
+}
+.previewBar button svg { color: inherit; }
+.previewBar ~ main button[aria-pressed]:disabled { opacity: 1; }
+@media (max-width: 430px) {
+  .previewBar .wrap > svg { display: none; }
+  .previewBar button { font-size: 13px; }
+}

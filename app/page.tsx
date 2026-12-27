@@ -1,9 +1,10 @@
 "use client";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
   Pencil,
+  Eye,
   House,
   Users,
   Mic,
@@ -37,18 +38,25 @@ const date = (s: string) =>
   });
 const today = () => new Date().toLocaleDateString("sv-SE");
 export default function App() {
+  return <StudioView />;
+}
+
+function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) {
+  const [owner, setOwner] = useState(false);
+  const [snapshot, setSnapshot] = useState<Studio | null>(null);
+  const previewRequest = useRef(0);
   const [recordQuery, recordSearch] = useState("");
   const [folder, browse] = useState<FolderName | null>(null);
   const [selected, select] = useState("");
   const [transcript, readTranscript] = useState(false);
   const [origin, setOrigin] = useState("Lessons");
-  const [data, setData] = useState<Studio>(sample),
-    [mode, setMode] = useState("demo"),
+  const [data, setData] = useState<Studio>(preview || sample),
+    [mode, setMode] = useState(preview ? "student" : "demo"),
     [page, setPage] = useState("Home");
   const [startInput, setStartInput] = useState<ReturnType<
     typeof microphone
   > | null>(null);
-  const [sid, setSid] = useState("1"),
+  const [sid, setSid] = useState(preview?.students[0].id || "1"),
     [lid, setLid] = useState("a"),
     [modal, setModal] = useState(""),
     [q, search] = useState("");
@@ -82,6 +90,7 @@ export default function App() {
   const s = person(sid) || people[0],
     l = lessons.find((x) => x.id === lid) || lessons[0];
   const go = (p: string) => {
+    previewRequest.current++;
     if (recording) return;
     if (p === "Students" && page !== "Profile") setShowArchived(false);
     if (p !== "Record") setStartInput(null);
@@ -108,17 +117,42 @@ export default function App() {
   }
   async function sync() {
     const { data, teacher } = await loadStudio();
+    const allowed = teacher && (await db.rpc("can_preview_student")).data === true;
+    setOwner(allowed);
     setData(data);
     setShowArchived(false);
     setMode(teacher ? "teacher" : "student");
     setSid(data.students[0]?.id || "");
     go("Home");
   }
+  async function previewStudent(student: Student) {
+    if (!owner || mode !== "teacher" || preview || recording) return;
+    const request = ++previewRequest.current;
+    const { data: view, error } = await db.rpc("preview_student", { profile: student.id });
+    if (request !== previewRequest.current) return;
+    if (error || view?.students?.length !== 1 || view.students[0].id !== student.id)
+      throw Error("Can't open this student preview. Please refresh and try again.");
+    setSnapshot(view);
+    window.scrollTo(0, 0);
+  }
   useEffect(() => {
+    if (preview) return;
     void run(async () => {
       if ((await db.auth.getSession()).data.session) await sync();
     });
-  }, []);
+    const { data: listener } = db.auth.onAuthStateChange(event => {
+      if (event === "SIGNED_OUT") {
+        previewRequest.current++;
+        setOwner(false);
+        setSnapshot(null);
+        setData(sample);
+        setMode("demo");
+        setPage("Home");
+        setModal("");
+      }
+    });
+    return () => listener.subscription.unsubscribe();
+  }, [preview]);
   function openLesson(x: Lesson, showText = false) {
     setOrigin(page === "Lesson" ? origin : page);
     readTranscript(showText);
@@ -240,6 +274,7 @@ export default function App() {
     });
   }
   function toggle(t: Task) {
+    if (preview) return;
     void run(async () => {
       if (!demo) {
         const r = await db
@@ -306,7 +341,7 @@ export default function App() {
         <button
           key={t.id}
           className="row"
-          disabled={busy}
+          disabled={busy || !!preview}
           onClick={() => toggle(t)}
           aria-pressed={t.done}
         >
@@ -343,8 +378,25 @@ export default function App() {
   const content = lessonContent(page === "Lesson" ? l?.summary || "" : "", assigned);
   const currentTab = page === "Lesson" ? "Lessons" :
     page === "Profile" || page === "Continuing lesson record" ? "Students" : page;
+  if (snapshot && owner && mode === "teacher") {
+    const selectedStudent = person(snapshot.students[0].id);
+    return <StudioView preview={snapshot} exit={() => {
+      setSnapshot(null);
+      if (selectedStudent) profile(selectedStudent);
+      else go("Students");
+    }} />;
+  }
   return (
     <>
+      {preview && (
+        <aside className="previewBar">
+          <div className="wrap">
+            <Eye aria-hidden="true" />
+            <span>Viewing as <strong>{preview.students[0].name}</strong><small>Read-only preview</small></span>
+            <button onClick={exit}><ArrowLeft /> Exit preview</button>
+          </div>
+        </aside>
+      )}
       <header>
         <div className="wrap between">
           <button
@@ -405,7 +457,7 @@ export default function App() {
               ))}
             </div>
           )}
-          <button
+          {!preview && <button
             disabled={busy || recording}
             aria-label={demo ? "Sign in" : "Sign out"}
             onClick={() =>
@@ -418,7 +470,7 @@ export default function App() {
             }
           >
             {demo ? <LogIn /> : <LogOut />}
-          </button>
+          </button>}
         </div>
       </header>
       <main key={page} className="wrap" data-page={page}>
@@ -592,6 +644,12 @@ export default function App() {
               </div>
             )}
             </div>
+            {owner && mode === "teacher" && (
+              <button className="previewStudent" disabled={busy || recording}
+                onClick={() => run(() => previewStudent(s))}>
+                <Eye /> View as student
+              </button>
+            )}
             {teacher && !s.archived && (
               <button
                 className="primary startLesson"
