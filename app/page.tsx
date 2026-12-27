@@ -341,7 +341,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
       {arr.map((x, i) => (
         <button key={x.id} className="row" onClick={() => profile(x)}>
           <b className={"avatar tone" + (i % 4)}>
-            {x.name
+            {x.ensemble ? x.ensemble.number : x.name
               .split(/\s+/)
               .map((a) => a[0])
               .join("")
@@ -349,7 +349,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
           </b>
           <span>
             {x.name}
-            <small>{x.ensemble ? "#" + x.ensemble.number + " · " + rosterLabel(x, people) : instrumentLabel(x)}</small>
+            <small>{x.ensemble ? rosterLabel(x, people) : instrumentLabel(x)}</small>
           </span>
           <ChevronRight />
         </button>
@@ -623,7 +623,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
               ))}
             </div>
             {filter}
-            {roster(rosterStudents.filter((x) => matches(x.name + " " + (x.ensemble ? rosterLabel(x,people) + " " + x.ensemble.number : instrumentLabel(x)))))}
+            {roster(rosterStudents.filter((x) => matches(x.name + " " + (x.ensemble ? [rosterLabel(x,people), x.canonicalName, x.display_name, "#" + x.ensemble.number].join(" ") : instrumentLabel(x)))))}
           </>
         )}
         {page === "Profile" && s && (
@@ -633,21 +633,21 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
               {tab}
             </button>
             <div className="profileHeading">
-              <b className="avatar" aria-hidden="true">{s.name.split(/\s+/).map(part => part[0]).join("").slice(0,2)}</b>
+              <b className="avatar" aria-hidden="true">{s.ensemble ? s.ensemble.number : s.name.split(/\s+/).map(part => part[0]).join("").slice(0,2)}</b>
               <h1>
                 {s.name}
-                <small>{s.ensemble ? "#" + s.ensemble.number + " · " + rosterLabel(s, people) : instrumentLabel(s)}</small>
+                <small>{s.ensemble ? rosterLabel(s, people) : instrumentLabel(s)}</small>
               </h1>
             {teacher && (
               <div className="archiveAction">
-                {rename("profile",s.id,s.name)}
+                {!s.ensemble && rename("profile",s.id,s.name)}
                 {owner && !preview && s.ensemble && <EnsembleNumber id={s.id} current={s.ensemble.number}
                   people={people} disabled={busy || recording}
                   saved={changes => setData(prev => ({...prev, students: prev.students.map(x => {
                     const number = changes.get(x.id);
                     if (!number || !x.ensemble) return x;
                     return {...x, ensemble: {...x.ensemble, number},
-                      name: x.name === "Ensemble " + x.ensemble.number ? "Ensemble " + number : x.name};
+                      name: "Ensemble " + number};
                   })}))} />}
                 {s.archived && <strong>Archived</strong>}
                 {s.ensemble ? <button disabled={busy || recording} onClick={() => editGroup(s)}><Users /> Edit members</button> :

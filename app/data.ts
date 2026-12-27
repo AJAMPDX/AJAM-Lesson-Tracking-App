@@ -6,6 +6,7 @@ export const db = createClient(
 export type Student = {
   ensemble?: { number: number; members: string[] };
   canonicalName?: string;
+  display_name?: string | null;
   archived?: boolean;
   user_id?: string | null;
   id: string;
@@ -75,7 +76,11 @@ export async function loadStudio() {
   return {
     teacher: !!teacher.data?.length,
     data: {
-      students: students.data!.map(x => ({ ...x, ensemble:groups.get(x.id), canonicalName:x.name, name:x.display_name || x.name })).sort((a,b) => a.name.localeCompare(b.name)),
+      students: students.data!.map(x => {
+        const ensemble = groups.get(x.id);
+        return { ...x, ensemble, canonicalName: x.name,
+          name: ensemble ? "Ensemble " + ensemble.number : x.display_name || x.name };
+      }).sort((a,b) => a.name.localeCompare(b.name)),
       lessons: visible,
       tasks: tasks.data!,
     } as Studio,

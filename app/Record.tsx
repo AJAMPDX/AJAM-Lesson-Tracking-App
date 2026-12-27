@@ -355,7 +355,7 @@ export function Record({
                 <label>Ensemble
                   <select value={student?.id || ""} onChange={e=>choose(groups.find(x=>x.id===e.target.value))}>
                     <option value="">Choose an ensemble</option>
-                    {groups.map(x=><option key={x.id} value={x.id}>{x.ensemble && x.name !== "Ensemble " + x.ensemble.number ? "#" + x.ensemble.number + " · " : ""}{x.name}</option>)}
+                    {groups.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
                   </select>
                 </label>
                 <button className="addGroup" onClick={()=>setCreating(true)}>+ New ensemble</button>
