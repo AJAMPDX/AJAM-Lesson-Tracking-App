@@ -1,3 +1,4 @@
+import type { RenameItem } from "./Rename";
 import { excerpt } from "./summary";
 import {
   ArrowLeft,
@@ -24,6 +25,7 @@ export function fullDate(x: Lesson) {
   });
 }
 type Props = {
+  rename: RenameItem;
   teacher: boolean;
   children: React.ReactNode;
   lessons: Lesson[];
@@ -36,6 +38,7 @@ type Props = {
   open: (lesson: Lesson, transcript: boolean) => void;
 };
 export function StudentHistory({
+  rename,
   teacher,
   children,
   lessons,
@@ -205,6 +208,7 @@ export function StudentHistory({
                   key={x.id}
                   className={"entry " + (record ? "recordEntry" : "")}
                 >
+                  <div className="renameLine">
                   {folder === folders[1] ? (
                     x.summary.trim() ? (
                       <LessonDocument
@@ -235,7 +239,7 @@ export function StudentHistory({
                         {fullDate(x)}
                         {!x.published ? " · Draft" : ""}
                       </small>
-                      {x.title}
+                      {transcript ? x.transcriptTitle || x.title : x.title}
                       {transcript && !x.transcript.trim() && (
                         <small>Transcript pending</small>
                       )}
@@ -243,6 +247,8 @@ export function StudentHistory({
                     <ChevronRight />
                   </button>
                   )}
+                  {!record && rename(transcript ? "transcript" : "summary",x.id,transcript ? x.transcriptTitle || x.title : x.title)}
+                  </div>
                   {record && (
                     <p>{excerpt(x.summary) || "No summary added yet."}</p>
                   )}

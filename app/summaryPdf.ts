@@ -37,7 +37,7 @@ export async function summaryPdf(
     "en-US",
     { month: "long", year: "numeric", day: "numeric" },
   );
-  const title = student + " — Lesson Summary — " + date;
+  const title = lesson.summary_label || student + " — Lesson Summary — " + date;
   doc.setTitle(title);
   const { sections, extra } = lessonContent(lesson.summary, tasks);
   const groups = sections.map((s) => ({
@@ -52,7 +52,7 @@ export async function summaryPdf(
   });
   if (!groups.at(-1)!.body.length)
     groups.at(-1)!.body.push("No assignment was recorded for this lesson.");
-  const titleLines =
+  const titleLines = lesson.summary_label ? lines(bold,18,title) :
     bold.widthOfTextAtSize(title, 18) <= 490
       ? [title]
       : [...lines(bold, 18, student + " — Lesson Summary"), date];

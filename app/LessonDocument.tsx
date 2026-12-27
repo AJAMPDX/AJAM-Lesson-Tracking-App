@@ -27,7 +27,7 @@ export function LessonDocument({
     "." +
     lesson.taught_on.slice(2, 4);
   const kind = transcript ? "Full Lesson Transcript" : "Lesson Summary";
-  const title = date + " " + student + " - " + kind;
+  const title = (transcript ? lesson.transcriptTitle : lesson.summary_label) || date + " " + student + " - " + kind;
   async function preview() {
     setState("Preparing…");
     try {
@@ -47,7 +47,7 @@ export function LessonDocument({
       );
       const content: Content[] = [
         {
-          text: transcript
+          text: transcript || lesson.summary_label
             ? title
             : student +
               " — Lesson Summary — " +

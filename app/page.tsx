@@ -21,6 +21,7 @@ import {
   Music2,
 } from "lucide-react";
 import { db, emptyStudio, loadStudio, Studio, Lesson, Student, Task } from "./data";
+import { Rename, type RenameItem } from "./Rename";
 import { StudentHistory, FolderName, fullDate } from "./StudentHistory";
 import { Continuing } from "./Continuing";
 import { LessonDocument } from "./LessonDocument";
@@ -83,7 +84,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
   const query = useDeferredValue(q.trim().toLowerCase());
   const lessonResults = useMemo(() => {
     if (page !== "Lessons" || !teacher || !query) return lessons;
-    return lessons.filter(x => [x.title, studentIndex.get(x.student_id)?.name, x.summary, x.transcript]
+    return lessons.filter(x => [x.title, x.transcriptTitle || "", studentIndex.get(x.student_id)?.name, x.summary, x.transcript]
       .some(value => value?.toLowerCase().includes(query)));
   }, [lessons, page, query, studentIndex, teacher]);
   const s = person(sid) || people[0],
@@ -133,6 +134,12 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
     if (request !== previewRequest.current) return;
     if (error || view?.students?.length !== 1 || view.students[0].id !== student.id)
       throw Error("Can't open this student preview. Please refresh and try again.");
+    view.students[0].name = student.name;
+    const titles = new Map(data.lessons.map(x => [x.id,x.summary_label]));
+    for (const row of view.lessons) {
+      row.summary_label = titles.get(row.id);
+      row.title = row.summary_label || row.title;
+    }
     setSnapshot(view);
     window.scrollTo(0, 0);
   }
@@ -272,6 +279,17 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
       profile(student);
     }
   }
+  const rename: RenameItem = (kind,id,name) => owner && teacher && !preview ? (
+    <Rename kind={kind} id={id} name={name} disabled={busy || recording}
+      saved={value => setData(prev => kind === "profile" ? {
+        ...prev, students: prev.students.map(x => x.id === id ?
+          { ...x, canonicalName:x.canonicalName || x.name, name:value } : x).sort((a,b) => a.name.localeCompare(b.name)),
+      } : {
+        ...prev, lessons: prev.lessons.map(x => x.id !== id ? x : kind === "summary"
+          ? { ...x, title:value, summary_label:value }
+          : { ...x, transcriptTitle:value }),
+      })} />
+  ) : null;
   async function updateLesson(fields: Pick<Lesson, "published">) {
     {
       const r = await db
@@ -618,6 +636,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
               </h1>
             {teacher && (
               <div className="archiveAction">
+                {rename("profile",s.id,s.name)}
                 {s.archived && <strong>Archived</strong>}
                 <button disabled={busy || recording} onClick={() => show("Edit instruments")}>
                   <Pencil /> Edit instruments
@@ -664,6 +683,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
           <>
             {!teacher && <h1>My lessons</h1>}
             <StudentHistory
+              rename={rename}
               teacher={teacher}
               student={s?.name || ""}
               tasks={tasks}
@@ -727,7 +747,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
             <div className="between">
               <h1 className="summaryTitle">
                 {transcript
-                  ? l.title
+                  ? l.transcriptTitle || l.title
                   : s?.name +
                     " — Lesson Summary — " +
                     new Date(l.taught_on + "T12:00:00").toLocaleDateString(
@@ -735,6 +755,7 @@ function StudioView({ preview, exit }: { preview?: Studio; exit?: () => void }) 
                       { month: "long", day: "numeric", year: "numeric" },
                     )}
               </h1>
+              {rename(transcript ? "transcript" : "summary",l.id,transcript ? l.transcriptTitle || l.title : l.title)}
             </div>
             <p>
               {transcript ? s?.name + " · " + fullDate(l) : l.title} ·{" "}

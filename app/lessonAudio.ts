@@ -21,7 +21,7 @@ export function captureInfo(
       year: "2-digit",
     })
     .replaceAll("/", ".");
-  const name = student.name.replace(/[\\/\x00-\x1f:*?"<>|]/g, "-");
+  const name = (student.canonicalName || student.name).replace(/[\\/\x00-\x1f:*?"<>|]/g, "-");
   const extension = mime.includes("mp4")
     ? "m4a"
     : mime.includes("ogg")
@@ -30,7 +30,7 @@ export function captureInfo(
   return {
     id: crypto.randomUUID(),
     student_id: student.id,
-    student_name: student.name,
+    student_name: student.canonicalName || student.name,
     taught_on: now.toLocaleDateString("sv-SE"),
     started_at: now.toISOString(),
     filename: stamp + " " + name + " lesson." + extension,

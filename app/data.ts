@@ -4,6 +4,7 @@ export const db = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
 );
 export type Student = {
+  canonicalName?: string;
   archived?: boolean;
   user_id?: string | null;
   id: string;
@@ -16,6 +17,8 @@ export type Lesson = {
   id: string;
   student_id: string;
   title: string;
+  summary_label?: string | null;
+  transcriptTitle?: string;
   summary: string;
   transcript: string;
   taught_on: string;
@@ -32,22 +35,26 @@ export const emptyStudio: Studio = { students: [], lessons: [], tasks: [] };
 export async function loadStudio() {
   const [teacher, students, lessons, tasks] = await Promise.all([
     db.from("teachers").select("id"),
-    db.from("students").select("id,name,instrument,additional_instruments,user_id,archived").order("name"),
+    db.from("students").select("id,name,display_name,instrument,additional_instruments,user_id,archived").order("name"),
     db
       .from("lessons")
-      .select("id,student_id,title,summary,taught_on,published,created_at")
+      .select("id,student_id,title,summary_label,summary,taught_on,published,created_at")
       .order("taught_on", { ascending: false })
       .order("created_at", { ascending: false }),
     db.from("assignments").select("*").order("created_at"),
   ]);
   for (const r of [teacher, students, lessons, tasks])
     if (r.error) throw r.error;
-  const visible: Lesson[] = (lessons.data || []).map(x => ({ ...x, transcript: "" }));
+  const visible: Lesson[] = (lessons.data || []).map(x => ({ ...x, title: x.summary_label || x.title, transcript: "" }));
   if (teacher.data?.length) {
-    const [notes, transcripts] = await Promise.all([
+    const [notes, transcripts, titles] = await Promise.all([
       db.from("continuing_notes").select("lesson_id,heading,note"),
       db.rpc("instructor_transcripts"),
+      db.rpc("ajam_transcript_titles"),
     ]);
+    if (titles.error) throw titles.error;
+    const labels = new Map<string,string>(titles.data.map((x: {lesson_id:string;label:string}) => [x.lesson_id,x.label]));
+    const originals = new Map(lessons.data!.map(x => [x.id,x.title]));
     if (notes.error) throw notes.error;
     if (transcripts.error) throw transcripts.error;
     const index = new Map(notes.data.map((n) => [n.lesson_id, n]));
@@ -55,6 +62,7 @@ export async function loadStudio() {
       (row: {lesson_id: string; transcript: string}) => [row.lesson_id, row.transcript]
     ));
     for (const lesson of visible) {
+      lesson.transcriptTitle = labels.get(lesson.id) || originals.get(lesson.id);
       lesson.brief = index.get(lesson.id);
       lesson.transcript = text.get(lesson.id) || "";
     }
@@ -62,7 +70,7 @@ export async function loadStudio() {
   return {
     teacher: !!teacher.data?.length,
     data: {
-      students: students.data!,
+      students: students.data!.map(x => ({ ...x, canonicalName:x.name, name:x.display_name || x.name })).sort((a,b) => a.name.localeCompare(b.name)),
       lessons: visible,
       tasks: tasks.data!,
     } as Studio,
