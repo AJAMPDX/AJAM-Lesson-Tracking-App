@@ -8,12 +8,14 @@ export type Capture = {
   filename: string;
   mime: string;
   finished: boolean;
+  previousId?: string; // Local recovery only. Never sent to the server.
   ensemble_attendees?: string[];
 };
 export function captureInfo(
   student: Student,
   mime: string,
   now = new Date(),
+  previous?: Capture,
 ): Capture {
   const stamp = now
     .toLocaleDateString("en-US", {
@@ -28,13 +30,16 @@ export function captureInfo(
     : mime.includes("ogg")
       ? "ogg"
       : "webm";
+  const part = Number(previous?.filename.match(/ lesson (\d+)\.[^.]+$/)?.[1] || 1) + 1;
+  const day = previous?.filename.slice(0, 8) || stamp;
   return {
     id: crypto.randomUUID(),
     student_id: student.id,
     student_name: student.canonicalName || student.name,
-    taught_on: now.toLocaleDateString("sv-SE"),
+    taught_on: previous?.taught_on || now.toLocaleDateString("sv-SE"),
     started_at: now.toISOString(),
-    filename: stamp + " " + name + " lesson." + extension,
+    previousId: previous?.id,
+    filename: day + " " + name + " lesson" + (previous ? " " + part : "") + "." + extension,
     mime,
     finished: false,
   };
