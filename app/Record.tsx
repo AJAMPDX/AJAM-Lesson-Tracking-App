@@ -22,6 +22,19 @@ import {
   type Capture,
 } from "./lessonAudio";
 
+type Part = { info: Capture; blob: Blob };
+function EarlierPart({part}: {part: Part}) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    const href = URL.createObjectURL(part.blob);
+    setSrc(href);
+    return () => URL.revokeObjectURL(href);
+  }, [part]);
+  return <div style={{flexDirection:"column",alignItems:"center"}}>
+    <audio controls src={src || undefined} />
+    <a href={src} download={part.info.filename}><Download /> {part.info.filename}</a>
+  </div>;
+}
 type Start = { student: Student; stream: Promise<MediaStream>; started: Date };
 export function microphone(student: Student): Start {
   return {
@@ -60,6 +73,10 @@ export function Record({
     setCreating(false);
     fail("");
   }
+  const [earlier, setEarlier] = useState<Part[]>([]);
+  const [signal, setSignal] = useState("Waiting for audio…");
+  const [gap, setGap] = useState(false);
+  const [liveCapture, setLiveCapture] = useState<Capture>();
   const [capture, setCapture] = useState<Capture>();
   const [phase, setPhase] = useState<
     | "idle"
@@ -107,7 +124,7 @@ export function Record({
     return () => {
       mounted.current = false;
       clearInterval(timer);
-      recorder.current?.stream.getTracks().forEach((t) => t.stop());
+      if (recorder.current) finish.current(false);
       void wake.current?.release();
     };
   }, []);
@@ -124,7 +141,7 @@ export function Record({
       e.returnValue = true;
     };
     const keep = async () => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && (!wake.current || wake.current.released)) {
         try {
           const lock = await navigator.wakeLock?.request("screen");
           if (!mounted.current || !recorder.current) await lock?.release();
@@ -134,17 +151,8 @@ export function Record({
     };
     window.addEventListener("beforeunload", warn);
     if (phase === "live") void keep();
-    const start = Date.now();
-    const timer =
-      phase === "live"
-        ? setInterval(
-            () => setTime(Math.floor((Date.now() - start) / 1000)),
-            500,
-          )
-        : undefined;
     if (phase === "live") document.addEventListener("visibilitychange", keep);
     return () => {
-      clearInterval(timer);
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("visibilitychange", keep);
       void wake.current?.release();
@@ -157,8 +165,11 @@ export function Record({
     fail("");
     progress(0);
     try {
-      await queueAudio(s, blob, progress);
-      await forget(s.id).catch(() => {});
+      const parts = [...earlier, { info: s, blob }];
+      for (const [i, part] of parts.entries()) {
+        await queueAudio(part.info, part.blob, n => progress(Math.floor((100*i+n)/parts.length)));
+        await forget(part.info.id).catch(() => {});
+      }
       setPhase("queued");
       refresh();
     } catch {
@@ -170,12 +181,11 @@ export function Record({
       busy(false);
     }
   }
-  async function start(input: Start) {
+  async function start(input: Start, prior: Part[] = []) {
     busy(true);
     setStudent(input.student);
     setPhase("starting");
-    setTime(0);
-    setUrl("");
+    const last = prior.at(-1)?.info;
     fail("");
     let stream: MediaStream | undefined;
     try {
@@ -198,10 +208,10 @@ export function Record({
         input.student,
         rec.mimeType || mimeType || "audio/webm",
         input.started,
+        last,
       );
-      if (input.student.ensemble) s.ensemble_attendees = [...attendance];
+      if (input.student.ensemble) s.ensemble_attendees = last?.ensemble_attendees || [...attendance];
       recorder.current = rec;
-      setCapture(s);
       const chunks: Blob[] = [];
       let stopped = false,
         interrupted = false,
@@ -213,36 +223,95 @@ export function Record({
           "Device storage is low. Keep AJAM open until the upload finishes.",
         );
       };
-      rec.onstart = () => {
-        if (!demo)
-          writes = saveCapture(s)
-            .then(() => {})
-            .catch(warn);
+      const tracks = stream.getAudioTracks();
+      let closing = false, done = false, blocked = false;
+      let timer = 0, fallback = 0, lastProbe = 0, awaitingAudio = true;
+      let lastData = Date.now(), elapsed = 0, tick = lastData;
+      const mark = () => {
+        interrupted = true;
+        setGap(true);
+      };
+      const flush = () => {
+        if (!closing && rec.state !== "inactive") {
+          try { rec.requestData(); } catch {}
+        }
+      };
+      const check = () => {
+        if (closing || done) return;
+        const now = Date.now();
+        const delta = now - tick;
+        tick = now;
+        if (rec.state === "inactive" || tracks.some(t => t.readyState === "ended")) {
+          stop(false);
+          return;
+        }
+        const muted = tracks.some(t => t.muted || !t.enabled);
+        if (rec.state === "paused" && !muted && !document.hidden) {
+          mark();
+          try { rec.resume(); } catch {}
+        }
+        // Some browsers delay their periodic data events after returning from the background.
+        if (!muted && now - lastData > 5000 && now - lastProbe > 5000) {
+          lastProbe = now;
+          flush();
+        }
+        const stalled = now - lastData > 9000;
+        const paused = muted || rec.state === "paused";
+        if (paused || stalled || delta > 9000) {
+          mark();
+          if (paused || stalled) awaitingAudio = true;
+        }
+        if (!blocked && !paused && !stalled && delta <= 9000) elapsed += Math.max(0, delta);
+        if (blocked && !paused && !stalled) flush();
+        blocked = paused || stalled;
+        setTime(Math.floor(elapsed / 1000));
+        setSignal(paused ? "Microphone interrupted. Return to AJAM after the call."
+          : stalled ? "No new audio received. If this persists, stop and continue the lesson."
+          : awaitingAudio ? "Waiting for audio…"
+          : "Recording · Audio received " + Math.floor((now-lastData)/1000) + "s ago");
+      };
+      const visibility = () => {
+        if (document.hidden) flush();
+        else check();
+      };
+      const cleanup = () => {
+        clearInterval(timer);
+        clearTimeout(fallback);
+        document.removeEventListener("visibilitychange", visibility);
+        window.removeEventListener("pagehide", flush);
+        window.removeEventListener("pageshow", check);
+        window.removeEventListener("focus", check);
       };
       rec.ondataavailable = (e) => {
-        if (!e.data.size) return;
+        if (done || !e.data.size) return;
+        if (Date.now() - lastData > 9000) mark();
+        lastData = Date.now();
+        if (rec.state === "recording" && tracks.every(t => !t.muted && t.enabled)) awaitingAudio = false;
         const n = chunks.push(e.data) - 1;
         if (!demo)
           writes = writes.then(() => saveChunk(s.id, n, e.data)).catch(warn);
       };
-      rec.onerror = () => {
-        interrupted = true;
-        if (rec.state !== "inactive") rec.stop();
-      };
-      stream.getAudioTracks().forEach((track) => {
-        track.onended = () => {
-          if (!stopped) {
-            interrupted = true;
-            if (rec.state !== "inactive") rec.stop();
-          }
-        };
-        track.onmute = () => {
-          if (!stopped)
-            fail("Microphone interrupted. Check the audio before sending.");
-          interrupted = true;
-        };
+      rec.onerror = () => { mark(); stop(false); };
+      rec.onpause = () => { mark(); check(); };
+      rec.onresume = check;
+      tracks.forEach(track => {
+        track.onended = () => stop(false);
+        track.onmute = () => { mark(); flush(); check(); };
+        track.onunmute = check;
       });
-      rec.onstop = async () => {
+      function stop(byUser: boolean) {
+        if (done || closing) return;
+        if (!byUser || Date.now() - lastData > 9000 || rec.state !== "recording" || tracks.some(t => t.muted || t.readyState === "ended")) mark();
+        stopped = byUser;
+        closing = true;
+        setPhase("saving");
+        fallback = window.setTimeout(() => { mark(); void finalize(); }, 6000);
+        try { if (rec.state !== "inactive") rec.stop(); } catch { mark(); }
+      }
+      async function finalize() {
+        if (done) return;
+        done = true;
+        cleanup();
         recorder.current = null;
         setPhase("saving");
         rec.stream.getTracks().forEach((t) => t.stop());
@@ -251,12 +320,15 @@ export function Record({
         if (!blob.size) {
           if (!demo) await forget(s.id).catch(() => {});
           fail("No audio captured. Check your microphone and try again.");
-          setPhase("idle");
+          setPhase(last ? "review" : "idle");
           busy(false);
           return;
         }
         s.finished = stopped && !interrupted;
+        if (!mounted.current) return;
         if (saved) await saveCapture(s).catch(warn);
+        setEarlier(prior);
+        setCapture(s);
         audio.current = blob;
         setUrl(URL.createObjectURL(blob));
         if (demo) {
@@ -264,43 +336,60 @@ export function Record({
           busy(false);
           return;
         }
-        if (!s.finished) {
+        if (!s.finished || prior.length) {
           setPhase("review");
           busy(false);
           fail(
-            "Recording interrupted. Listen before sending this partial recording.",
+            "Check the audio for gaps. Continue the lesson or send what you have.",
           );
           refresh();
           return;
         }
         await upload(s, blob);
       };
-      rec.start(5000);
+      rec.onstop = finalize;
+      rec.start(2000);
+      if (!demo) writes = saveCapture(s).then(() => {}).catch(warn);
+      setTime(0);
+      setLiveCapture(s);
+      setGap(false);
+      setSignal("Waiting for audio…");
       setPhase("live");
-      finish.current = () => {
-        if (rec.state === "recording") {
-          stopped = true;
-          setPhase("saving");
-          rec.stop();
-        }
-      };
+      finish.current = stop;
+      timer = window.setInterval(check, 500);
+      document.addEventListener("visibilitychange", visibility);
+      window.addEventListener("pagehide", flush);
+      window.addEventListener("pageshow", check);
+      window.addEventListener("focus", check);
     } catch {
       recorder.current = null;
       stream?.getTracks().forEach((t) => t.stop());
       busy(false);
-      setPhase("idle");
+      setPhase(last ? "review" : "idle");
       fail(
         "Microphone unavailable. Allow microphone access in this browser and try again.",
       );
     }
   }
-  const finish = useRef(() => {});
+  const finish = useRef((_byUser: boolean) => {});
   async function recover(s: Capture) {
     const owner = students.find((x) => x.id === s.student_id);
     if (!owner) return;
     try {
       const blob = await restore(s);
       if (!blob.size) throw Error();
+      const parts: Part[] = [];
+      const seen = new Set([s.id]);
+      let id = s.previousId;
+      while (id && !seen.has(id)) {
+        const info = pending.find(x => x.id === id && x.student_id === s.student_id);
+        if (!info) break;
+        seen.add(info.id);
+        const data = await restore(info);
+        if (data.size) parts.unshift({info, blob:data});
+        id = info.previousId;
+      }
+      setEarlier(parts);
       setStudent(owner);
       setCapture(s);
       setUrl(URL.createObjectURL(blob));
@@ -311,6 +400,7 @@ export function Record({
       fail("Unable to recover audio on this device.");
     }
   }
+  const recording = phase === "live" ? liveCapture : capture;
   const status: Record<string, string> = {
     uploading: "Upload incomplete",
     queued: "Queued for Dropbox",
@@ -328,7 +418,7 @@ export function Record({
           {student.name}
         </button>
       )}
-      <div className="card pad recorder" data-phase={phase}>
+      <div className="card pad recorder" data-phase={phase === "live" && !signal.startsWith("Recording") ? "waiting" : phase}>
         {phase === "queued" ? <Check /> : <AudioLines />}
         {phase === "idle" ? (
           <>
@@ -375,12 +465,13 @@ export function Record({
             >
               <Mic /> Start lesson
             </button>}
+            {kind && <small>For iPhone lessons, turn on Do Not Disturb and keep AJAM open with the screen unlocked. Calls and other apps can interrupt audio.</small>}
           </>
         ) : (
           <>
             <strong>{student?.name}</strong>
-            {!!capture?.ensemble_attendees?.length && <small>{capture.ensemble_attendees.map(id=>memberName(id,students)).join(", ")}</small>}
-            {capture && <small>{capture.filename}</small>}
+            {!!recording?.ensemble_attendees?.length && <small>{recording.ensemble_attendees.map(id=>memberName(id,students)).join(", ")}</small>}
+            {recording && <small>{recording.filename}</small>}
             {phase === "starting" ? (
               <p>Waiting for microphone…</p>
             ) : phase === "live" ? (
@@ -394,12 +485,13 @@ export function Record({
                     .map((x) => String(x).padStart(2, "0"))
                     .join(":")}
                 </h1>
-                <p role="status">
-                  Recording · Keep AJAM open and your screen unlocked.
+                <p role="status" aria-live="off">
+                  {signal}
                 </p>
-                <button className="stopLesson" onClick={() => finish.current()}>
+                <small role="status">{gap ? "Possible gap. Stop to review or continue in a new part." : "Keep AJAM open and your screen unlocked."}</small>
+                <button className="stopLesson" onClick={() => finish.current(true)}>
                   <Square fill="currentColor" />
-                  {demo ? "Stop demo" : "Stop & upload"}
+                  {demo ? "Stop demo" : gap || liveCapture?.previousId ? "Stop & review" : "Stop & upload"}
                 </button>
               </>
             ) : phase === "saving" ? (
@@ -420,13 +512,21 @@ export function Record({
                     </p>
                   </>
                 )}
+                {earlier.map(part => <EarlierPart key={part.info.id} part={part} />)}
                 {url && <audio controls src={url} />}
+                {phase === "review" && student && capture && (!capture.finished || earlier.length > 0) &&
+                  !pending.some(x => x.previousId === capture.id) && (
+                  <button className="primary" onClick={() => {
+                    document.querySelectorAll("audio").forEach(player => player.pause());
+                    void start(microphone(student), [...earlier, {info:capture, blob:audio.current!}]);
+                  }}><Mic /> Continue lesson</button>
+                )}
                 {phase === "review" && capture && (
                   <button
                     className="primary"
                     onClick={() => upload(capture, audio.current!)}
                   >
-                    Send to Dropbox
+                    {earlier.length ? "Send all parts to Dropbox" : "Send to Dropbox"}
                   </button>
                 )}
                 {url && (
@@ -440,6 +540,7 @@ export function Record({
                     chooseKind(null);
                     choose();
                     setPhase("idle");
+                    setEarlier([]);
                     setCapture(undefined);
                     setUrl("");
                     audio.current = null;
@@ -461,7 +562,8 @@ export function Record({
       {!active && !demo && (
         <>
           {pending
-            .filter((x) => x.id !== capture?.id)
+            .filter((x) => x.id !== capture?.id && !earlier.some(p => p.info.id === x.id))
+            .sort((a,b) => b.started_at.localeCompare(a.started_at))
             .map((x) => (
               <button
                 className="card row"
