@@ -22,7 +22,7 @@ def collect(row, fetch):
     key = str(uuid.UUID(row["id"]))
     size = int(row["bytes"])
     filename = row["filename"]
-    if not re.fullmatch(r'\d{2}\.\d{2}\.\d{2} [^/\\\x00-\x1f:*?"<>|]{1,100} lesson\.(m4a|webm|ogg)', filename):
+    if not re.fullmatch(r'\d{2}\.\d{2}\.\d{2} [^/\\\x00-\x1f:*?"<>|]{1,100} lesson(?: [2-9]| [1-9][0-9]{1,2})?\.(m4a|webm|ogg)', filename):
         raise ValueError()
     if size <= 0 or (size + BLOCK - 1) // BLOCK != len(row["links"]):
         raise ValueError()
